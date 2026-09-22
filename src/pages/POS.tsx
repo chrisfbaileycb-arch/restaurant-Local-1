@@ -24,6 +24,7 @@ import { useOps } from '@/lib/opsStore';
 import { loadShopMenu, DEMO_LOADED_MENU } from '@/lib/menuStore';
 import { computeTax } from '@/lib/taxEngine';
 import type { LoadedMenu } from '@/lib/menuStore';
+import { savePOSOrderToFirestore } from '@/lib/firestoreSync';
 import {
   QueuedPOSOrder,
   enqueueOfflineOrder,
@@ -296,6 +297,22 @@ export const POS: React.FC = () => {
         });
 
         if (!res.ok) throw new Error('Cloud offline');
+        savePOSOrderToFirestore({
+          id: `pos-${Date.now()}`,
+          ticketNumber: kdsTicket.ticketNumber,
+          items: currentLines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, price: l.price })),
+          subtotal: currentSubtotal,
+          discount: currentDiscount,
+          tax: currentTax,
+          tip: currentTip,
+          total: currentTotal,
+          tenderMethod: method,
+          station,
+          tableLabel,
+          serverName: user?.email ? user.email.split('@')[0] : 'Counter Register',
+          specialInstructions: note,
+          createdAt: Date.now(),
+        }).catch(() => {});
         setReceipt({ total: currentTotal, method, note, offline: false });
       } catch {
         await enqueueOfflineOrder({

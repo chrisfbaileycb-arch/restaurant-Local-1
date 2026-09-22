@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { INITIAL_INVENTORY, type InventoryItem } from '@/data/inventory';
 import { INITIAL_KDS_TICKETS, type KDSTicket, type TicketStatus, type TicketPriority } from '@/data/kds';
+import {
+  syncOpsStateToFirestore,
+  saveKDSTicketToFirestore,
+  saveInventoryItemToFirestore,
+  saveAuditLogToFirestore,
+  saveShiftNoteToFirestore,
+  saveDailySalesToFirestore,
+} from './firestoreSync';
 
 // ------------------------------------------------------------
 // Shared floor-operations state.
@@ -145,7 +153,9 @@ export const opsApi = {
   get: (): OpsState => state,
 
   audit(action: string, detail: string, amount?: number, actor?: string) {
-    set({ audit: [logEntry(action, detail, amount, actor), ...state.audit].slice(0, 60) });
+    const entry = logEntry(action, detail, amount, actor);
+    set({ audit: [entry, ...state.audit].slice(0, 60) });
+    saveAuditLogToFirestore(entry).catch(() => {});
   },
 
   eightySix(name: string) {
@@ -160,6 +170,7 @@ export const opsApi = {
     );
     set({ eightySixed: next86, inventory: nextInv });
     opsApi.audit('86', `${name} pulled from register, online ordering and website`);
+    syncOpsStateToFirestore({ eightySixed: next86 }).catch(() => {});
   },
 
   restore(name: string) {
@@ -173,11 +184,14 @@ export const opsApi = {
     );
     set({ eightySixed: next86, inventory: nextInv });
     opsApi.audit('Restored', `${name} back on the register and public menu`);
+    syncOpsStateToFirestore({ eightySixed: next86 }).catch(() => {});
   },
 
   setPrice(name: string, cents: number) {
-    set({ priceOverrides: { ...state.priceOverrides, [key(name)]: cents } });
+    const next = { ...state.priceOverrides, [key(name)]: cents };
+    set({ priceOverrides: next });
     opsApi.audit('Price change', `${name} set to $${(cents / 100).toFixed(2)} everywhere`, cents);
+    syncOpsStateToFirestore({ priceOverrides: next }).catch(() => {});
   },
 
   clearPrice(name: string) {
@@ -185,19 +199,24 @@ export const opsApi = {
     delete next[key(name)];
     set({ priceOverrides: next });
     opsApi.audit('Price reset', `${name} back to menu price`);
+    syncOpsStateToFirestore({ priceOverrides: next }).catch(() => {});
   },
 
   addPromo(promo: Omit<Promo, 'id'>) {
     const row: Promo = { ...promo, id: `p-${Date.now()}` };
-    set({ promos: [row, ...state.promos].slice(0, 6) });
+    const nextPromos = [row, ...state.promos].slice(0, 6);
+    set({ promos: nextPromos });
     opsApi.audit('Discount', `${row.label} — ${row.pct}% off ${row.scope}`);
+    syncOpsStateToFirestore({ promos: nextPromos }).catch(() => {});
     return row;
   },
 
   endPromo(id: string) {
     const row = state.promos.find((p) => p.id === id);
-    set({ promos: state.promos.filter((p) => p.id !== id) });
+    const nextPromos = state.promos.filter((p) => p.id !== id);
+    set({ promos: nextPromos });
     if (row) opsApi.audit('Discount ended', row.label);
+    syncOpsStateToFirestore({ promos: nextPromos }).catch(() => {});
   },
 
   setNetwork(mode: 'wifi' | 'lte') {
@@ -209,11 +228,13 @@ export const opsApi = {
         ? 'Wi-Fi dropped — LTE cellular failover active, tickets still printing'
         : 'Wi-Fi restored — queued tickets synced',
     );
+    syncOpsStateToFirestore({ network: mode }).catch(() => {});
   },
 
   saveClose(payload: ClosePayload) {
     set({ lastClose: payload });
     opsApi.audit('Daily close', 'Close payload generated and staged for ledger handoff');
+    saveDailySalesToFirestore(payload).catch(() => {});
   },
 
   // ---------------- KDS Ticket Operations ----------------
@@ -228,6 +249,7 @@ export const opsApi = {
     };
     set({ kdsTickets: [newTicket, ...state.kdsTickets] });
     opsApi.audit('KDS Ticket', `Fired ticket #${newTicket.ticketNumber} (${newTicket.locationLabel})`);
+    saveKDSTicketToFirestore(newTicket).catch(() => {});
     return newTicket;
   },
 
@@ -245,6 +267,7 @@ export const opsApi = {
     const target = state.kdsTickets.find((t) => t.id === ticketId);
     if (target) {
       opsApi.audit('KDS Status', `Ticket #${target.ticketNumber} moved to ${status.toUpperCase()}`);
+      saveKDSTicketToFirestore({ ...target, status, bumpedAt: status === 'completed' ? Date.now() : target.bumpedAt }).catch(() => {});
     }
   },
 
@@ -260,11 +283,19 @@ export const opsApi = {
       };
     });
     set({ kdsTickets: next });
+    const updated = next.find((t) => t.id === ticketId);
+    if (updated) {
+      saveKDSTicketToFirestore(updated).catch(() => {});
+    }
   },
 
   setTicketPriority(ticketId: string, priority: TicketPriority) {
     const next = state.kdsTickets.map((t) => (t.id === ticketId ? { ...t, priority } : t));
     set({ kdsTickets: next });
+    const updated = next.find((t) => t.id === ticketId);
+    if (updated) {
+      saveKDSTicketToFirestore(updated).catch(() => {});
+    }
   },
 
   recallLastBumpedTicket() {
@@ -292,6 +323,7 @@ export const opsApi = {
     const item = state.inventory.find((i) => i.id === itemId);
     if (item) {
       opsApi.audit('Inventory Adjust', `${item.name} set to ${newQty} ${item.unit}`);
+      saveInventoryItemToFirestore({ ...item, stockQty: Math.max(0, newQty), is86: newQty <= 0 }).catch(() => {});
       if (newQty <= 0) {
         opsApi.eightySix(item.name);
       }
@@ -313,6 +345,7 @@ export const opsApi = {
     const item = state.inventory.find((i) => i.id === itemId);
     if (item) {
       opsApi.audit('Restock', `Received +${addQty} ${item.unit} for ${item.name}`);
+      saveInventoryItemToFirestore({ ...item, stockQty: item.stockQty + addQty, lastRestocked: 'Just now', is86: false }).catch(() => {});
       opsApi.restore(item.name);
     }
   },
@@ -341,6 +374,7 @@ export const opsApi = {
           match.is86 = true;
           opsApi.eightySix(match.name);
         }
+        saveInventoryItemToFirestore(match).catch(() => {});
       }
     });
     set({ inventory: nextInv });
@@ -350,6 +384,7 @@ export const opsApi = {
     const next = !state.autoPrintChits;
     set({ autoPrintChits: next });
     opsApi.audit('Hardware Settings', `Kitchen auto-print set to ${next ? 'ON' : 'OFF'}`);
+    syncOpsStateToFirestore({ autoPrintChits: next }).catch(() => {});
     return next;
   },
 
@@ -357,6 +392,7 @@ export const opsApi = {
     const next = !state.autoPrintReceipts;
     set({ autoPrintReceipts: next });
     opsApi.audit('Hardware Settings', `Guest receipt auto-print set to ${next ? 'ON' : 'OFF'}`);
+    syncOpsStateToFirestore({ autoPrintReceipts: next }).catch(() => {});
     return next;
   },
 
@@ -369,6 +405,7 @@ export const opsApi = {
     const nextNotes = [newNote, ...state.shiftNotes];
     set({ shiftNotes: nextNotes });
     opsApi.audit('Shift Note', `Added by ${newNote.author} (${newNote.shiftType})`);
+    saveShiftNoteToFirestore(newNote).catch(() => {});
     return newNote;
   },
 

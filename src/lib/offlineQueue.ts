@@ -9,6 +9,7 @@
  */
 
 import { opsApi } from '@/lib/opsStore';
+import { savePOSOrderToFirestore } from '@/lib/firestoreSync';
 
 export interface QueuedPOSOrder {
   id: string;
@@ -209,6 +210,11 @@ export async function syncQueuedOrders(): Promise<{ syncedCount: number; errors:
     const data = await res.json();
     const syncedIds: string[] = data.syncedIds || pending.map((o) => o.id);
 
+    // Persist synced orders to Firebase Firestore
+    for (const order of pending) {
+      savePOSOrderToFirestore(order).catch(() => {});
+    }
+
     // Remove synced orders from IndexedDB
     try {
       const db = await openDB();
@@ -228,7 +234,7 @@ export async function syncQueuedOrders(): Promise<{ syncedCount: number; errors:
 
     opsApi.audit(
       'Cloud Auto-Sync Complete',
-      `✓ Successfully synced ${syncedIds.length} offline order(s) to Google Cloud backend`
+      `✓ Successfully synced ${syncedIds.length} offline order(s) to Firebase and Google Cloud backend`
     );
 
     return { syncedCount: syncedIds.length, errors: 0 };

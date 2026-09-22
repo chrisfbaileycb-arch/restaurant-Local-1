@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Public readable menu & storefront collections
+    match /shops/{shopId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /shop_site_settings/{settingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /menu_categories/{categoryId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /menu_items/{itemId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_products/{productId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_collections/{collectionId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_product_variants/{variantId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_product_collections/{id} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Point of sale & kitchen operations
+    match /pos_orders/{orderId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_orders/{orderId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ecom_order_items/{itemId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /inventory_items/{itemId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /kds_tickets/{ticketId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /shift_notes/{noteId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /daily_sales/{saleId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /ops_state/{stateId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /copilot_messages/{messageId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /tax_jurisdictions/{id} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /customers/{customerId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Catch-all fallback for dynamic collections
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

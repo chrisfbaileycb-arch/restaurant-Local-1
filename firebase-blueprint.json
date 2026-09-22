@@ -1,0 +1,296 @@
+{
+  "entities": {
+    "Shop": {
+      "title": "Restaurant Shop Profile",
+      "description": "Restaurant profile, settings, tax rates and configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "owner_id": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "tax_rate": { "type": "number" },
+        "currency": { "type": "string" },
+        "metadata": { "type": "object" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id"]
+    },
+    "ShopSiteSettings": {
+      "title": "Shop Site Settings",
+      "description": "Website customization, announcement banner, sections and social links",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shop_id": { "type": "string" },
+        "business_name": { "type": "string" },
+        "domain": { "type": "string" },
+        "google_place_id": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "hours": { "type": "array", "items": { "type": "string" } },
+        "announcement": { "type": "string" },
+        "announcement_on": { "type": "boolean" },
+        "logo_url": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "section_order": { "type": "array", "items": { "type": "string" } },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "shop_id"]
+    },
+    "MenuCategory": {
+      "title": "Menu Category",
+      "description": "Categories for categorizing menu items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shop_id": { "type": "string" },
+        "name": { "type": "string" },
+        "position": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
+    },
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "Food and beverage item served at the restaurant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shop_id": { "type": "string" },
+        "category_id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "is_available": { "type": "boolean" },
+        "is_86": { "type": "boolean" },
+        "tax_class": { "type": "string" },
+        "image_url": { "type": "string" },
+        "calories": { "type": "number" },
+        "allergens": { "type": "array", "items": { "type": "string" } },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "price"]
+    },
+    "POSOrder": {
+      "title": "POS Order",
+      "description": "Point-of-Sale dining order ticket",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ticket_number": { "type": "string" },
+        "order_number": { "type": "string" },
+        "table_label": { "type": "string" },
+        "station": { "type": "string" },
+        "status": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "tax": { "type": "number" },
+        "tip": { "type": "number" },
+        "total": { "type": "number" },
+        "tender_method": { "type": "string" },
+        "server_name": { "type": "string" },
+        "special_instructions": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "total"]
+    },
+    "EcomOrder": {
+      "title": "E-Commerce Order",
+      "description": "Online storefront customer order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customer_id": { "type": "string" },
+        "status": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "tax": { "type": "number" },
+        "shipping": { "type": "number" },
+        "total": { "type": "number" },
+        "shipping_address": { "type": "object" },
+        "stripe_payment_intent_id": { "type": "string" },
+        "notes": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "total"]
+    },
+    "EcomOrderItem": {
+      "title": "E-Commerce Order Item",
+      "description": "Line item belonging to an online order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "order_id": { "type": "string" },
+        "product_id": { "type": "string" },
+        "product_name": { "type": "string" },
+        "quantity": { "type": "number" },
+        "unit_price": { "type": "number" },
+        "total": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "order_id", "product_name", "quantity", "unit_price"]
+    },
+    "InventoryItem": {
+      "title": "Inventory Stock Item",
+      "description": "Real-time kitchen inventory, stock count and par levels",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "current_stock": { "type": "number" },
+        "par_level": { "type": "number" },
+        "unit": { "type": "string" },
+        "cost_per_unit": { "type": "number" },
+        "supplier": { "type": "string" },
+        "status": { "type": "string" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
+    },
+    "KDSTicket": {
+      "title": "Kitchen Display Ticket",
+      "description": "Real-time ticket displayed on kitchen line screens",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ticket_number": { "type": "number" },
+        "table_label": { "type": "string" },
+        "station": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" },
+        "created_at": { "type": "number" },
+        "items": { "type": "array" },
+        "server_name": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "status"]
+    },
+    "ShiftNote": {
+      "title": "Manager Shift Note",
+      "description": "Daily shift handover log and manager notes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "author": { "type": "string" },
+        "shift_type": { "type": "string" },
+        "note": { "type": "string" },
+        "cash_variance": { "type": "number" },
+        "weather": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "ai_handover_summary": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "note"]
+    },
+    "AuditLog": {
+      "title": "System Audit Log",
+      "description": "Immutable security and operations audit log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "at": { "type": "number" },
+        "actor": { "type": "string" },
+        "action": { "type": "string" },
+        "detail": { "type": "string" },
+        "amount": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action"]
+    },
+    "OpsState": {
+      "title": "Real-time Ops State",
+      "description": "Global synchronized restaurant operations flags and toggles",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "eighty_sixed": { "type": "array", "items": { "type": "string" } },
+        "price_overrides": { "type": "object" },
+        "promos": { "type": "array" },
+        "auto_print_chits": { "type": "boolean" },
+        "auto_print_receipts": { "type": "boolean" },
+        "network": { "type": "string" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id"]
+    },
+    "CopilotMessage": {
+      "title": "Copilot Chat Message",
+      "description": "Historical AI Copilot assistance chat query and response",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "role": { "type": "string" },
+        "content": { "type": "string" },
+        "action_taken": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "role", "content"]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "entity": "Shop",
+      "description": "Store configuration and tax settings"
+    },
+    "/shop_site_settings/{settingId}": {
+      "entity": "ShopSiteSettings",
+      "description": "Storefront website configuration"
+    },
+    "/menu_categories/{categoryId}": {
+      "entity": "MenuCategory",
+      "description": "Menu categories"
+    },
+    "/menu_items/{itemId}": {
+      "entity": "MenuItem",
+      "description": "Food and drink items on menu"
+    },
+    "/pos_orders/{orderId}": {
+      "entity": "POSOrder",
+      "description": "POS orders placed on register terminals"
+    },
+    "/ecom_orders/{orderId}": {
+      "entity": "EcomOrder",
+      "description": "Online customer orders"
+    },
+    "/ecom_order_items/{itemId}": {
+      "entity": "EcomOrderItem",
+      "description": "Order item details"
+    },
+    "/inventory_items/{itemId}": {
+      "entity": "InventoryItem",
+      "description": "Kitchen inventory and ingredients"
+    },
+    "/kds_tickets/{ticketId}": {
+      "entity": "KDSTicket",
+      "description": "Kitchen display system active orders"
+    },
+    "/shift_notes/{noteId}": {
+      "entity": "ShiftNote",
+      "description": "Manager shift logbook"
+    },
+    "/audit_logs/{logId}": {
+      "entity": "AuditLog",
+      "description": "System event audit trail"
+    },
+    "/ops_state/{stateId}": {
+      "entity": "OpsState",
+      "description": "Floor operational flags, 86 list, and overrides"
+    },
+    "/copilot_messages/{messageId}": {
+      "entity": "CopilotMessage",
+      "description": "Copilot assistant chat logs"
+    }
+  }
+}
