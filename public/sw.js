@@ -1,5 +1,5 @@
 // Love Local Eats POS Service Worker — Offline & Background Sync Engine
-const CACHE_NAME = 'vibe-pos-v1';
+const CACHE_NAME = 'vibe-pos-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -146,8 +146,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // API calls: Network only with graceful offline JSON fallback for specific routes
-  if (url.pathname.startsWith('/api/')) {
+  // API calls and Vite dev module paths: never serve from cache
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
     return;
   }
 

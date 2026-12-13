@@ -289,24 +289,37 @@ export async function removeQueuedOrder(id: string): Promise<void> {
 export function initOfflineSyncService(): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  // Register service worker
+  // Register service worker in production; clean up any stale dev SW caches in development
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
-      .then((reg) => {
-        console.info('[POS SW] Service Worker registered with scope:', reg.scope);
-      })
-      .catch((err) => {
-        console.warn('[POS SW] Service Worker registration failed:', err);
-      });
+    if (import.meta.env.PROD) {
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .then((reg) => {
+          console.info('[POS SW] Service Worker registered with scope:', reg.scope);
+        })
+        .catch((err) => {
+          console.warn('[POS SW] Service Worker registration failed:', err);
+        });
 
-    // Listen for messages from SW
-    const onSWMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'POS_SYNC_SUCCESS') {
-        getQueuedOrders();
+      // Listen for messages from SW
+      const onSWMessage = (event: MessageEvent) => {
+        if (event.data?.type === 'POS_SYNC_SUCCESS') {
+          getQueuedOrders();
+        }
+      };
+      navigator.serviceWorker.addEventListener('message', onSWMessage);
+    } else {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister().catch(() => {}));
+      }).catch(() => {});
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          keys.forEach((key) => {
+            if (key.startsWith('vibe-pos-')) caches.delete(key).catch(() => {});
+          });
+        }).catch(() => {});
       }
-    };
-    navigator.serviceWorker.addEventListener('message', onSWMessage);
+    }
   }
 
   // Auto-sync whenever internet connectivity is restored

@@ -15,7 +15,8 @@ import type { KDSTicket } from '@/data/kds';
 import type { InventoryItem } from '@/data/inventory';
 import { INITIAL_INVENTORY } from '@/data/inventory';
 import { INITIAL_KDS_TICKETS } from '@/data/kds';
-import { DEMO_LOADED_MENU } from './menuStore';
+import { DEMO_MENU, MENU_CATEGORIES } from '@/data/menu';
+import { DEFAULT_TAX_RATE } from '@/data/platform';
 
 const OPS_STATE_DOC_ID = 'current_ops_state';
 const DEFAULT_SHOP_ID = 'shop_vibe_main';
@@ -42,27 +43,29 @@ export async function seedFirestoreDefaults(): Promise<void> {
     if (!shopSnap || !shopSnap.exists()) {
       await setDoc(shopDocRef, {
         id: DEFAULT_SHOP_ID,
-        name: DEMO_LOADED_MENU.shop.name || 'Love Local Eats / Vibe Kitchen',
+        name: 'Love Local Eats / Vibe Kitchen',
         address: '104 E 4th Street, Austin, TX 78701',
         phone: '(512) 890-4412',
-        tax_rate: DEMO_LOADED_MENU.shop.taxRate || 0.0825,
+        tax_rate: DEFAULT_TAX_RATE || 0.0825,
         currency: 'USD',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }, { merge: true });
 
       // Seed menu categories & items
-      for (const cat of DEMO_LOADED_MENU.categories) {
-        await setDoc(doc(db, 'menu_categories', cat.id), {
-          id: cat.id,
+      for (let i = 0; i < MENU_CATEGORIES.length; i++) {
+        const catName = MENU_CATEGORIES[i];
+        const catId = `cat_${catName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+        await setDoc(doc(db, 'menu_categories', catId), {
+          id: catId,
           shop_id: DEFAULT_SHOP_ID,
-          name: cat.name,
-          position: cat.position,
+          name: catName,
+          position: i,
           created_at: new Date().toISOString(),
         }, { merge: true });
       }
 
-      for (const item of DEMO_LOADED_MENU.items) {
+      for (const item of DEMO_MENU) {
         await setDoc(doc(db, 'menu_items', item.id), {
           ...item,
           shop_id: DEFAULT_SHOP_ID,
