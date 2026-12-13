@@ -237,9 +237,31 @@
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "role", "content"]
+    },
+    "RestaurantTenant": {
+      "title": "Restaurant Tenant Configuration",
+      "description": "Isolated restaurant tenant holding staged draftConfig, live publishedConfig, and version history snapshots",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "slug": { "type": "string" },
+        "customDomain": { "type": "string" },
+        "name": { "type": "string" },
+        "draftConfig": { "type": "object" },
+        "publishedConfig": { "type": "object" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "currentVersion": { "type": "number" },
+        "versionHistory": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "draftConfig", "publishedConfig"]
     }
   },
   "firestore": {
+    "/tenants/{tenantId}": {
+      "entity": "RestaurantTenant",
+      "description": "Per-restaurant control plane draft config, published runtime snapshot, and release history"
+    },
     "/shops/{shopId}": {
       "entity": "Shop",
       "description": "Store configuration and tax settings"

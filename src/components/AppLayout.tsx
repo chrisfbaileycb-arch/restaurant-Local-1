@@ -6,7 +6,7 @@ import {
   ClipboardCheck, Presentation,
 } from 'lucide-react';
 
-import { fetchActiveProducts } from '@/lib/catalog';
+import { FALLBACK_PRODUCTS, fetchActiveProducts } from '@/lib/catalog';
 
 import Header from '@/components/site/Header';
 import Footer from '@/components/site/Footer';
@@ -64,8 +64,10 @@ const FEATURE_TONES = [
 const AppLayout: React.FC = () => {
   const { user } = useAuth();
   const ops = useOps();
-  const [featured, setFeatured] = useState<any[]>([]);
-  const [featuredLoaded, setFeaturedLoaded] = useState(false);
+  const [featured, setFeatured] = useState<any[]>(() =>
+    FALLBACK_PRODUCTS.filter((p) => (p.tags || []).includes('featured')).slice(0, 8),
+  );
+  const [featuredLoaded, setFeaturedLoaded] = useState(true);
 
   const [volume, setVolume] = useState(45000);
   const [ticket, setTicket] = useState(14);
@@ -297,12 +299,20 @@ const AppLayout: React.FC = () => {
                   <span>Total</span><span>${((mockSubtotal - mockDiscount + mockTax) / 100).toFixed(2)}</span>
                 </div>
               </div>
-              <Link
-                to="/pos"
-                className="mt-3 block animate-tap-ping rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-center text-sm font-extrabold text-slate-900"
-              >
-                {liveMenu.isDemo ? 'Open the live demo' : 'Open my POS'}
-              </Link>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Link
+                  to="/studio/harbor-grill"
+                  className="block rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 py-3 text-center text-xs font-extrabold text-slate-900 sm:text-sm"
+                >
+                  Open Builder Studio
+                </Link>
+                <Link
+                  to="/r/harbor-grill"
+                  className="block rounded-xl border border-white/25 bg-white/10 py-3 text-center text-xs font-extrabold text-white hover:bg-white/20 sm:text-sm"
+                >
+                  Live Storefront
+                </Link>
+              </div>
             </div>
 
             <p className="mt-3 text-center text-xs text-white/70">
@@ -931,7 +941,9 @@ const AppLayout: React.FC = () => {
       </section>
 
       {/* ---------------- PRICING ---------------- */}
-      <Pricing />
+      <div id="pricing" className="scroll-mt-20">
+        <Pricing />
+      </div>
 
 
       {/* ---------------- TESTIMONIALS ---------------- */}

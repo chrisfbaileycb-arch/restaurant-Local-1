@@ -18,6 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { parseMenuFile, parseMenuText, saveParsedMenu, loadShopMenu } from '@/lib/menuStore';
 import { loadVibeBrief, saveVibeBrief, emptyBrief } from '@/lib/vibeStore';
 import type { ParsedMenu } from '@/lib/menuStore';
+import { upsertTenantFromOnboarding } from '@/lib/tenantStore';
 
 
 
@@ -59,6 +60,7 @@ const Onboarding: React.FC = () => {
   const [reward, setReward] = useState('punch');
   const [saving, setSaving] = useState(false);
   const [savedShopId, setSavedShopId] = useState<string | null>(null);
+  const [savedTenantSlug, setSavedTenantSlug] = useState<string>('harbor-grill');
   const [saveError, setSaveError] = useState('');
   const [wantsSite, setWantsSite] = useState(true); // website hosting on by default
 
@@ -199,6 +201,28 @@ const Onboarding: React.FC = () => {
           /* the menu is saved either way — the brief can be re-saved later */
         }
       }
+
+      // Also create/update the decoupled RestaurantTenant so Builder Studio & Published Entity reflect this menu immediately.
+      const createdTenant = upsertTenantFromOnboarding({
+        name: shopName || menu.shop_name || 'My Shop',
+        conceptId: type || menu.business_type || 'restaurant',
+        categories: menu.categories.map((c) => c.name),
+        menuItems: menu.categories.flatMap((c, cIdx) =>
+          c.items.map((it, iIdx) => ({
+            id: `onb-${cIdx}-${iIdx}-${Date.now().toString(36)}`,
+            name: it.name,
+            price: it.price,
+            category: c.name,
+            description: it.description || 'Prepared fresh to order.',
+            mods: it.modifiers || [],
+            taxClass: 'prepared',
+            available: true,
+          })),
+        ),
+        rewardProgramId: reward,
+        publishImmediately: true,
+      });
+      setSavedTenantSlug(createdTenant.slug);
 
       setStep(4);
     } catch (err: any) {
@@ -644,9 +668,17 @@ const Onboarding: React.FC = () => {
                     {menu?.itemCount || 0} items across {menu?.categories.length || 0} categories are now powering your
                     POS and ordering pages.
                   </p>
-                  <Link to="/pos" className="mt-2 inline-flex items-center gap-1 font-bold underline">
-                    Ring a test order <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <Link to={`/studio/${savedTenantSlug}`} className="inline-flex items-center gap-1 font-bold underline">
+                      Open Builder Studio <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link to={`/r/${savedTenantSlug}`} className="inline-flex items-center gap-1 font-bold underline">
+                      View Published Storefront <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link to={`/r/${savedTenantSlug}/ops`} className="inline-flex items-center gap-1 font-bold underline">
+                      Launch Floor POS <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <p className="mt-2 text-stone-600">Tell us where to send your build link and we publish everything.</p>

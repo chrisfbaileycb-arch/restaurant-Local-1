@@ -1,28 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { fetchCollectionByHandle } from '@/lib/catalog';
+import { FALLBACK_COLLECTIONS, fetchCollectionByHandle } from '@/lib/catalog';
 import PageShell from '@/components/site/PageShell';
 import ProductCard from '@/components/ProductCard';
 
 const CollectionPage: React.FC = () => {
   const { handle } = useParams<{ handle: string }>();
-  const [collection, setCollection] = useState<any>(null);
+  const initialCol = handle ? FALLBACK_COLLECTIONS.find((c) => c.handle === handle) || null : null;
+  const [collection, setCollection] = useState<any>(initialCol);
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
-    if (!handle) return;
-    setLoading(true);
-    setProducts([]);
-
-    fetchCollectionByHandle(handle).then(({ collection: col, products: prods }) => {
-      if (!alive) return;
-      setCollection(col);
-      setProducts(prods);
+    if (!handle) {
       setLoading(false);
-    });
+      return;
+    }
+    setLoading(true);
+    setCollection(FALLBACK_COLLECTIONS.find((c) => c.handle === handle) || null);
+
+    fetchCollectionByHandle(handle)
+      .then(({ collection: col, products: prods }) => {
+        if (!alive) return;
+        setCollection(col);
+        setProducts(prods);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setLoading(false);
+      });
 
     return () => {
       alive = false;

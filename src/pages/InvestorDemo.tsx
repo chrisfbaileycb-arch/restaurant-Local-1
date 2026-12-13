@@ -28,18 +28,18 @@ import {
 import { BRAND, PLANS, STATS } from '@/data/platform';
 
 const SURFACE_MAP = [
-  { to: '/onboarding', label: 'Menu-to-store builder', note: 'Concept, upload, parse, approve' },
-  { to: '/templates-logo', label: 'Site & logo studio', note: 'Templates, palette, logo, preview' },
-  { to: '/pos', label: 'Live register', note: 'Tabs, tickets, splits, tips' },
-  { to: '/devices', label: 'Device hub', note: '12 device classes, live drivers' },
+  { to: '/onboarding', label: 'Menu-to-store onboarding', note: 'Concept, upload, parse, approve' },
+  { to: '/studio/harbor-grill/design', label: 'Builder Studio · Storefront & Menu', note: 'Draft theme, domain, logo & menu catalog' },
+  { to: '/studio/harbor-grill/floor', label: 'Builder Studio · Floor & Hardware', note: 'Table map, QR standees & 45s heartbeat' },
+  { to: '/studio/harbor-grill/business', label: 'Builder Studio · Business & Finance', note: 'Tax rules, Rate Shopper, multi-location & PINs' },
+  { to: '/studio/harbor-grill/copilot', label: 'Builder Studio · AI Vibe-Code Copilot', note: 'Prompt-driven draft edits + isolated preview' },
+  { to: '/r/harbor-grill', label: 'Published Customer Storefront', note: 'Standalone 0% commission online & QR ordering' },
+  { to: '/r/harbor-grill/ops', label: 'Published Floor Ops Runtime', note: 'PIN-gated POS, KDS, Inventory & Z-Close' },
   { to: '/stay-open-offline', label: 'Failover ladder', note: 'WiFi → LTE → phone → offline' },
-  { to: '/dashboard', label: 'Owner dashboard', note: 'Reports, tax, labor, rewards' },
-  { to: '/locations', label: 'Multi-location group', note: '12 stores, roll-ups, reporting tree' },
-  { to: '/audit', label: 'Full platform audit', note: '18 domains scored against the build' },
-  { to: '/shop', label: 'Hardware shop', note: 'Optional gear at margin' },
+  { to: '/shop', label: 'Hardware shop', note: 'Pre-configured terminals, printers & kits' },
   { to: '/starter', label: 'Starter kits', note: 'Phone-only through counter + kitchen' },
   { to: '/test-run', label: 'Weekend test run', note: 'Pre-flight before a real service' },
-  { to: '/templates', label: 'Sample storefronts', note: 'What the guest sees' },
+  { to: '/audit', label: 'Full platform audit', note: '18 domains scored against the build' },
 ];
 
 

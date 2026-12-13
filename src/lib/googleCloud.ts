@@ -510,9 +510,24 @@ class GoogleCloudQueryBuilder<T = any> {
   }
 
   private async execute(): Promise<{ data: any; error: { message: string } | null; count?: number }> {
+    const withTimeout = <T,>(promise: Promise<T>, ms = 1800): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Firestore query timeout after ${ms}ms`)), ms);
+        promise.then(
+          (val) => {
+            clearTimeout(timer);
+            resolve(val);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        );
+      });
+
     // 1. Try querying Firebase Firestore directly
     try {
-      await ensureFirebaseAuth();
+      await withTimeout(ensureFirebaseAuth(), 1500);
       // Ensure seed defaults run once
       seedFirestoreDefaults().catch(() => {});
 
@@ -534,7 +549,7 @@ class GoogleCloudQueryBuilder<T = any> {
 
       const colRef = collection(db, this.table);
       const q = query(colRef, ...constraints);
-      const snap = await getDocs(q);
+      const snap = await withTimeout(getDocs(q), 1800);
 
       if (!snap.empty) {
         let rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -25,10 +25,12 @@ import confetti from 'canvas-confetti';
 
 interface QRMenuGeneratorProps {
   shopName?: string;
+  tenantSlug?: string;
+  tables?: Array<{ id: string; label: string; area: string }>;
   menuItems?: Array<{ name: string; category: string }>;
 }
 
-const TABLE_OPTIONS = [
+const DEFAULT_TABLE_OPTIONS = [
   { id: 'all', label: 'All Tables / General Menu', area: 'Whole Restaurant' },
   { id: 'table-1', label: 'Table 1', area: 'Main Dining Floor' },
   { id: 'table-2', label: 'Table 2', area: 'Main Dining Floor' },
@@ -45,10 +47,18 @@ const TABLE_OPTIONS = [
 ];
 
 export const QRMenuGenerator: React.FC<QRMenuGeneratorProps> = ({
-  shopName = 'Love Local Eats Kitchen',
+  shopName = 'Harbor Grill & Craft',
+  tenantSlug = 'harbor-grill',
+  tables,
   menuItems = [],
 }) => {
-  const [selectedLocation, setSelectedLocation] = useState('table-4');
+  const tableOptions = tables?.length
+    ? [{ id: 'all', label: 'All Tables / General Menu', area: 'Whole Restaurant' }, ...tables]
+    : DEFAULT_TABLE_OPTIONS;
+
+  const [selectedLocation, setSelectedLocation] = useState(
+    tableOptions.find((t) => t.id === 'table-4')?.id || tableOptions[1]?.id || 'all',
+  );
   const [themeColor, setThemeColor] = useState('#ea580c'); // orange-600
   const [standeeStyle, setStandeeStyle] = useState<'classic' | 'modern' | 'minimal' | 'rustic'>('modern');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -65,14 +75,14 @@ export const QRMenuGenerator: React.FC<QRMenuGeneratorProps> = ({
     geminiPowered: false,
   });
 
-  const selectedOption = TABLE_OPTIONS.find((t) => t.id === selectedLocation) || TABLE_OPTIONS[0];
+  const selectedOption = tableOptions.find((t) => t.id === selectedLocation) || tableOptions[0];
 
-  // Construct real URL for live customer ordering preview
+  // Construct real URL pointing directly to the Published Customer Storefront
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://lovelocaleats.com';
   const targetUrl =
     selectedOption.id === 'all'
-      ? `${baseUrl}/pos?mode=dine-in`
-      : `${baseUrl}/pos?table=${encodeURIComponent(selectedOption.label)}&area=${encodeURIComponent(selectedOption.area)}&source=qr`;
+      ? `${baseUrl}/r/${tenantSlug}?source=qr`
+      : `${baseUrl}/r/${tenantSlug}?table=${encodeURIComponent(selectedOption.label)}&area=${encodeURIComponent(selectedOption.area)}&source=qr`;
 
   // Generate QR Code image when destination or theme color changes
   useEffect(() => {
@@ -186,7 +196,7 @@ export const QRMenuGenerator: React.FC<QRMenuGeneratorProps> = ({
               Guests who scan this QR code are automatically routed with this table pinned to their digital tab.
             </p>
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {TABLE_OPTIONS.map((opt) => (
+              {tableOptions.map((opt) => (
                 <button
                   key={opt.id}
                   onClick={() => setSelectedLocation(opt.id)}

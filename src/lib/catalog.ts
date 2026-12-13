@@ -142,10 +142,15 @@ const note = (what: string, detail?: string) => {
   );
 };
 
-/** Runs a Google Cloud Data Store query builder, swallowing any error/rejection. */
-async function attempt<T>(label: string, run: () => any): Promise<T[] | null> {
+/** Runs a Google Cloud Data Store query builder with a strict timeout, swallowing any error/rejection. */
+async function attempt<T>(label: string, run: () => any, timeoutMs = 1800): Promise<T[] | null> {
   try {
-    const res = await run();
+    const res = await Promise.race([
+      Promise.resolve(run()),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs),
+      ),
+    ]);
     if (res?.error) {
       note(label, res.error.message);
       return null;
@@ -201,7 +206,11 @@ export async function fetchActiveProducts(): Promise<CatalogProduct[]> {
   );
   if (!rows) return FALLBACK_PRODUCTS;
   lastSource = 'live';
-  return rows.map(normalize);
+  const live = rows.map(normalize);
+  // If Firestore has only a partial seed, merge missing bundled hardware items by handle so shop categories stay rich
+  const seenHandles = new Set(live.map((p) => p.handle));
+  const merged = [...live, ...FALLBACK_PRODUCTS.filter((p) => !seenHandles.has(p.handle))];
+  return merged;
 }
 
 export async function fetchProductsByHandles(handles: string[]): Promise<CatalogProduct[]> {
@@ -211,7 +220,9 @@ export async function fetchProductsByHandles(handles: string[]): Promise<Catalog
   );
   if (!rows) return FALLBACK_PRODUCTS.filter((p) => handles.includes(p.handle));
   lastSource = 'live';
-  return rows.map(normalize);
+  const live = rows.map(normalize);
+  const seen = new Set(live.map((p) => p.handle));
+  return [...live, ...FALLBACK_PRODUCTS.filter((p) => handles.includes(p.handle) && !seen.has(p.handle))];
 }
 
 export async function fetchProductByHandle(handle: string): Promise<CatalogProduct | null> {
@@ -245,12 +256,12 @@ export async function fetchCollectionByHandle(
     const linkRows = await attempt<any>('collection-links', () =>
       googleCloud.from('ecom_product_collections').select('product_id, position').eq('collection_id', col.id).order('position'),
     );
-    if (linkRows) {
+    if (linkRows && linkRows.length > 0) {
       const ids = linkRows.map((l: any) => l.product_id);
       const prodRows = await attempt<any>('collection-products', () =>
         googleCloud.from('ecom_products').select('*, variants:ecom_product_variants(*)').in('id', ids).eq('status', 'active'),
       );
-      if (prodRows) {
+      if (prodRows && prodRows.length > 0) {
         const byId = new Map(prodRows.map((p: any) => [p.id, normalize(p)]));
         return {
           collection: { id: col.id, handle: col.handle, title: col.title, description: col.description, is_visible: col.is_visible !== false },
@@ -258,9 +269,11 @@ export async function fetchCollectionByHandle(
         };
       }
     }
+    // Live collection row exists without populated links — fall back to bundled collection members if available
+    const fallbackMembers = FALLBACK_MEMBERS[handle] || [];
     return {
       collection: { id: col.id, handle: col.handle, title: col.title, description: col.description, is_visible: col.is_visible !== false },
-      products: [],
+      products: fallbackMembers.map((h) => FALLBACK_PRODUCTS.find((p) => p.handle === h)).filter(Boolean) as CatalogProduct[],
     };
   }
 

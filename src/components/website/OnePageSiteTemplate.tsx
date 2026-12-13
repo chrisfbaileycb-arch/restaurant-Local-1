@@ -22,6 +22,8 @@ export interface OnePageSiteProps {
   logoUrl?: string | null;
   socials?: string[];
   hiring?: boolean;
+  /** overrides responsive menu grid columns when rendered in embedded previews */
+  previewColumns?: 1 | 2;
 }
 
 const SOCIAL_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -49,6 +51,7 @@ const OnePageSiteTemplate: React.FC<OnePageSiteProps> = ({
   logoUrl,
   socials = ['Instagram', 'Facebook', 'Google Reviews'],
   hiring = true,
+  previewColumns,
 }) => {
   const preset = conceptPreset(conceptId);
   const template: SiteTemplate = templateById(templateId || preset.templateId);
@@ -138,7 +141,7 @@ const OnePageSiteTemplate: React.FC<OnePageSiteProps> = ({
             <h2 className={`mb-3 text-sm ${template.font} ${template.heading}`}>
               Order online — 0% commission
             </h2>
-            <MenuCardGrid items={items} template={template} added={cart} onAdd={add} />
+            <MenuCardGrid items={items} template={template} added={cart} onAdd={add} columns={previewColumns} />
             <p className={`mt-3 text-[11px] ${template.body}`}>
               {preset.focus} Orders print straight to the kitchen.
             </p>
@@ -148,7 +151,7 @@ const OnePageSiteTemplate: React.FC<OnePageSiteProps> = ({
         {tab === preset.tabs[1] && (
           <section>
             <h2 className={`mb-3 text-sm ${template.font} ${template.heading}`}>{preset.tabs[1]}</h2>
-            <MenuCardGrid items={items} template={template} added={cart} onAdd={add} gallery />
+            <MenuCardGrid items={items} template={template} added={cart} onAdd={add} gallery columns={previewColumns} />
           </section>
         )}
 

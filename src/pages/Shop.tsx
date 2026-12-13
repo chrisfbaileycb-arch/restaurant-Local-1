@@ -1,15 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Truck, Wallet } from 'lucide-react';
-import { catalogSource, fetchActiveProducts, fetchCollections, type CatalogSource } from '@/lib/catalog';
+import {
+  FALLBACK_COLLECTIONS,
+  FALLBACK_PRODUCTS,
+  catalogSource,
+  fetchActiveProducts,
+  fetchCollections,
+  type CatalogSource,
+} from '@/lib/catalog';
 import PageShell from '@/components/site/PageShell';
 import ProductCard from '@/components/ProductCard';
 import CatalogStatusChip from '@/components/site/CatalogStatusChip';
 
 const Shop: React.FC = () => {
-  const [products, setProducts] = useState<any[]>([]);
-  const [collections, setCollections] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<any[]>(FALLBACK_PRODUCTS);
+  const [collections, setCollections] = useState<any[]>(FALLBACK_COLLECTIONS);
+  const [loading, setLoading] = useState(false);
   const [source, setSource] = useState<CatalogSource>('live');
   const [retrying, setRetrying] = useState(false);
   const [query, setQuery] = useState('');
@@ -18,13 +25,19 @@ const Shop: React.FC = () => {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([fetchActiveProducts(), fetchCollections()]).then(([prods, cols]) => {
-      if (!alive) return;
-      setProducts(prods);
-      setCollections(cols);
-      setSource(catalogSource());
-      setLoading(false);
-    });
+    Promise.all([fetchActiveProducts(), fetchCollections()])
+      .then(([prods, cols]) => {
+        if (!alive) return;
+        if (prods.length > 0) setProducts(prods);
+        if (cols.length > 0) setCollections(cols);
+        setSource(catalogSource());
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setSource('offline');
+        setLoading(false);
+      });
     return () => {
       alive = false;
     };

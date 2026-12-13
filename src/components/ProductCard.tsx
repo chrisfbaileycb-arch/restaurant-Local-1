@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Truck } from 'lucide-react';
+import { Cpu, Plus, Truck } from 'lucide-react';
 import { formatCents } from '@/data/platform';
 import { useCart } from '@/contexts/CartContext';
 
 const ProductCard: React.FC<{ product: any }> = ({ product }) => {
   const { addToCart } = useCart();
+  const [imgFailed, setImgFailed] = useState(false);
   const variants = product?.variants || [];
   const price = variants.length > 0 ? Math.min(...variants.map((v: any) => v.price)) : product?.price;
 
@@ -31,18 +32,28 @@ const ProductCard: React.FC<{ product: any }> = ({ product }) => {
   return (
     <Link
       to={`/products/${product.handle}`}
-      className="hover-lift group flex h-full flex-col overflow-hidden rounded-2xl border border-white bg-white shadow-sm"
+      className="hover-lift group flex h-full flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-sm transition hover:border-amber-300"
     >
-      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-amber-50 to-fuchsia-50">
-        {product.images?.[0] ? (
+      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-stone-100 via-amber-50/50 to-orange-50/60">
+        {product.images?.[0] && !imgFailed ? (
           <img
             src={product.images[0]}
             alt={product.name}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-slate-400">No image</div>
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-stone-500">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm">
+              <Cpu className="h-6 w-6 text-amber-600" />
+            </div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+              {product.product_type || 'POS Hardware'}
+            </span>
+            {product.sku && <span className="font-mono text-[11px] text-stone-400">{product.sku}</span>}
+          </div>
         )}
         {product.tags?.includes('bestseller') && (
           <span className="absolute left-3 top-3 rounded-full bg-gradient-to-r from-fuchsia-500 to-orange-500 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">

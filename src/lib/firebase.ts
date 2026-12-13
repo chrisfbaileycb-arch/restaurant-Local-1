@@ -57,8 +57,10 @@ export const auth = getAuth(app);
 
 // Ensure an authenticated session exists (anonymous if not signed in)
 let isEnsuringAuth = false;
+let anonAuthUnavailable = false;
 export async function ensureFirebaseAuth(): Promise<User | null> {
   if (auth.currentUser) return auth.currentUser;
+  if (anonAuthUnavailable) return null;
   if (isEnsuringAuth) {
     return new Promise((resolve) => {
       const unsub = onAuthStateChanged(auth, (u) => {
@@ -67,7 +69,7 @@ export async function ensureFirebaseAuth(): Promise<User | null> {
           resolve(u);
         }
       });
-      setTimeout(() => resolve(auth.currentUser), 3000);
+      setTimeout(() => resolve(auth.currentUser), 1500);
     });
   }
 
@@ -75,8 +77,8 @@ export async function ensureFirebaseAuth(): Promise<User | null> {
   try {
     const cred = await signInAnonymously(auth);
     return cred.user;
-  } catch (err) {
-    console.warn('Firebase anonymous auth notice:', err);
+  } catch {
+    anonAuthUnavailable = true;
     return null;
   } finally {
     isEnsuringAuth = false;
