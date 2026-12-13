@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Delete,
+  Bot,
 } from 'lucide-react';
 import {
   BarChart,
@@ -59,6 +60,9 @@ import KitchenDisplaySystem from '@/components/kds/KitchenDisplaySystem';
 import StationMonitor from '@/components/site/StationMonitor';
 import InventoryAlerts from '@/components/inventory/InventoryAlerts';
 import DailySalesSummary from '@/components/sales/DailySalesSummary';
+import CopilotDock, { askCopilot } from '@/components/site/CopilotDock';
+import type { LoadedMenu } from '@/lib/menuStore';
+import { EMPTY_TAX_PROFILE } from '@/lib/taxEngine';
 
 type OpsTabId = 'register' | 'kds' | 'inventory' | 'sales';
 
@@ -101,11 +105,16 @@ const FloorOpsRuntime: React.FC = () => {
     if (next) setActiveTab(next);
   }, [routeTab, queryTab]);
 
-  // Staff PIN Authentication state
+  const isDemo = searchParams.get('demo') === '1';
+
+  // Staff PIN Authentication state (auto-unlocks in POS demo mode or when ?pin= is passed)
   const [staff, setStaff] = useState<StaffPinEntry | null>(() => {
     const pinParam = searchParams.get('pin');
     if (pinParam) {
       return verifyStaffPin(config, pinParam);
+    }
+    if (searchParams.get('demo') === '1') {
+      return config.staffPins.find((s) => s.active && s.role === 'owner') || config.staffPins[0] || null;
     }
     return null;
   });
@@ -113,13 +122,33 @@ const FloorOpsRuntime: React.FC = () => {
   const [pinError, setPinError] = useState<string | null>(null);
   const [ownerMenuOpen, setOwnerMenuOpen] = useState(false);
 
+  // Menu bridge so the sidebar AI agent sees this published restaurant's exact live menu
+  const copilotMenu = useMemo<LoadedMenu>(
+    () => ({
+      shopId: tenant.id,
+      shopName: config.name,
+      isDemo,
+      categories: config.categories,
+      items: config.menuItems.map((it) => ({
+        id: it.id,
+        name: it.name,
+        price: it.price,
+        category: it.category,
+        mods: it.mods,
+        taxClass: it.taxClass,
+      })),
+      taxRate: config.taxRate,
+      taxProfile: EMPTY_TAX_PROFILE,
+    }),
+    [tenant.id, config.name, config.categories, config.menuItems, config.taxRate, isDemo],
+  );
+
   // Register state
   const [selectedCat, setSelectedCat] = useState<string>('All');
   const [selectedTable, setSelectedTable] = useState<string>(config.tables[0]?.label || 'Counter');
   const [stationView, setStationView] = useState<StationView>('terminal');
   const [ticketLines, setTicketLines] = useState<Record<string, TicketLine>>({});
   const [tipPct, setTipPct] = useState<number>(config.tipPresets[1] ?? config.tipPresets[0] ?? 18);
-  const [simulatedOffline, setSimulatedOffline] = useState(ops.network === 'lte');
   const [queuedOrders, setQueuedOrders] = useState<QueuedPOSOrder[]>([]);
   const [queueModalOpen, setQueueModalOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<{ label: string; total: number; offline: boolean } | null>(null);
@@ -129,11 +158,10 @@ const FloorOpsRuntime: React.FC = () => {
     return unsub;
   }, []);
 
-  const isOnline = !simulatedOffline;
+  const isOnline = ops.network !== 'lte';
 
   const toggleConnectivity = () => {
-    const nextOffline = !simulatedOffline;
-    setSimulatedOffline(nextOffline);
+    const nextOffline = isOnline;
     ops.setNetwork(nextOffline ? 'lte' : 'wifi');
     if (!nextOffline) {
       void syncQueuedOrders();
@@ -275,7 +303,9 @@ const FloorOpsRuntime: React.FC = () => {
 
   const switchTab = (nextTab: OpsTabId) => {
     setActiveTab(nextTab);
-    navigate(`/r/${tenant.slug}/ops?tab=${nextTab}`, { replace: true });
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', nextTab);
+    navigate(`/r/${tenant.slug}/ops?${nextParams.toString()}`, { replace: true });
   };
 
   // ---------------- PIN GATE SCREEN ----------------
@@ -418,36 +448,37 @@ const FloorOpsRuntime: React.FC = () => {
     <div className="min-h-screen bg-slate-100 text-slate-900" data-testid="floor-ops-runtime">
       {/* Clean Distraction-Free Operational Top Header */}
       <header className="sticky top-0 z-40 border-b border-slate-800 bg-slate-950 text-white">
-        <div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-4 lg:px-5">
+          <div className="flex min-w-0 max-w-[190px] items-center gap-2 2xl:max-w-xs">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap">
-                <span className="truncate text-sm font-extrabold text-white sm:text-base">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-sm font-extrabold text-white">
                   {config.name}
                 </span>
-                <span className="text-slate-600">·</span>
-                <span className="text-xs font-bold uppercase tracking-wider text-orange-400">
+                <span className="hidden text-slate-600 2xl:inline">·</span>
+                <span className="hidden shrink-0 text-[11px] font-bold uppercase tracking-wider text-orange-400 2xl:inline">
                   Floor Ops
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="font-semibold text-slate-200">{staff.name}</span>
-                <span className="capitalize text-slate-400">({staff.role})</span>
+              <div className="flex items-center gap-1.5 truncate text-[11px] text-slate-400">
+                <span className="truncate font-semibold text-slate-200">{staff.name}</span>
+                <span className="hidden shrink-0 capitalize text-slate-400 xl:inline">({staff.role})</span>
               </div>
             </div>
           </div>
 
           {/* Four Operational Runtime Tabs ONLY */}
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Floor Operations">
+          <nav className="hidden shrink-0 items-center gap-1 md:flex" aria-label="Floor Operations">
             {(
               [
-                { id: 'register', label: 'POS Register', icon: CreditCard },
-                { id: 'kds', label: 'Kitchen KDS', icon: ChefHat, badge: openTicketsCount },
-                { id: 'inventory', label: 'Inventory', icon: Package, badge: lowInvCount },
-                { id: 'sales', label: 'Z-Close & Sales', icon: BarChart3 },
+                { id: 'register', label: 'POS Register', shortLabel: 'POS', icon: CreditCard },
+                { id: 'kds', label: 'Kitchen KDS', shortLabel: 'KDS', icon: ChefHat, badge: openTicketsCount },
+                { id: 'inventory', label: 'Inventory', shortLabel: 'Inventory', icon: Package, badge: lowInvCount },
+                { id: 'sales', label: 'Z-Close & Sales', shortLabel: 'Z-Close', icon: BarChart3 },
               ] as Array<{
                 id: OpsTabId;
                 label: string;
+                shortLabel: string;
                 icon: React.ComponentType<{ className?: string }>;
                 badge?: number;
               }>
@@ -460,14 +491,15 @@ const FloorOpsRuntime: React.FC = () => {
                   type="button"
                   onClick={() => switchTab(t.id)}
                   data-testid={`ops-tab-${t.id}`}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-bold transition 2xl:px-3.5 ${
                     active
                       ? 'bg-orange-600 text-white shadow-sm'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {t.label}
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden 2xl:inline">{t.label}</span>
+                  <span className="2xl:hidden">{t.shortLabel}</span>
                   {t.badge !== undefined && t.badge > 0 && (
                     <span
                       className={`ml-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
@@ -483,10 +515,22 @@ const FloorOpsRuntime: React.FC = () => {
           </nav>
 
           {/* Operational Status & Role-Guarded Controls */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => askCopilot()}
+              data-testid="ops-copilot-toggle-btn"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-violet-600/25 px-2.5 py-1.5 text-xs font-bold text-violet-200 ring-1 ring-violet-400/35 transition hover:bg-violet-600/40 hover:text-white"
+              title="Open Operator Copilot sidebar agent"
+            >
+              <Bot className="h-3.5 w-3.5 text-violet-300" />
+              <span className="hidden 2xl:inline">AI Agent</span>
+            </button>
+
             <button
               type="button"
               onClick={toggleConnectivity}
+              data-testid="ops-offline-toggle"
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                 isOnline
                   ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
@@ -516,7 +560,7 @@ const FloorOpsRuntime: React.FC = () => {
                   type="button"
                   onClick={() => setOwnerMenuOpen((v) => !v)}
                   data-testid="owner-admin-menu-btn"
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-200 transition hover:border-slate-500 hover:text-white"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition hover:border-slate-500 hover:text-white"
                 >
                   <Settings className="h-3.5 w-3.5 text-amber-400" />
                   <span className="hidden sm:inline">Owner</span>
@@ -555,7 +599,7 @@ const FloorOpsRuntime: React.FC = () => {
               title="Lock terminal / Switch PIN"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Switch PIN</span>
+              <span className="hidden 2xl:inline">Switch PIN</span>
             </button>
           </div>
         </div>
@@ -946,6 +990,15 @@ const FloorOpsRuntime: React.FC = () => {
         onClose={() => setQueueModalOpen(false)}
         orders={queuedOrders}
         isOnline={isOnline}
+      />
+
+      {/* Sidebar Operator Copilot Agent — opens docked side-by-side in POS demo mode */}
+      <CopilotDock
+        mode={activeTab === 'sales' ? 'close' : 'floor'}
+        menu={copilotMenu}
+        defaultOpen={isDemo}
+        defaultPinned={isDemo}
+        allowPin={true}
       />
     </div>
   );

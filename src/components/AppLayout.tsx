@@ -43,6 +43,7 @@ import type { LoadedMenu } from '@/lib/menuStore';
 import CopilotWorkspace, { readPinned } from '@/components/site/CopilotWorkspace';
 import type { CopilotSeed } from '@/components/site/CopilotSidebar';
 import { useOps } from '@/lib/opsStore';
+import { DEFAULT_TENANT_SLUG } from '@/lib/tenantModel';
 
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -219,15 +220,14 @@ const AppLayout: React.FC = () => {
                   <Upload className="h-5 w-5" /> Upload my menu
                 </Link>
               </span>
-              {/* Slides the copilot out and plays a live command instead of
-                  jumping straight to the register. */}
-              <button
-                onClick={() => demoCopilot(mockItems[0] ? `86 the ${mockItems[0].name}` : 'labor margin audit')}
-
+              {/* Launches the live POS demo with the sidebar AI agent docked beside it. */}
+              <Link
+                to={`/r/${DEFAULT_TENANT_SLUG}/ops?tab=register&demo=1&pin=9999`}
+                data-testid="try-pos-demo-btn"
                 className="inline-flex items-center gap-2 rounded-xl border-2 border-white/50 px-6 py-3.5 font-bold text-white transition hover:bg-white/15"
               >
                 <Bot className="h-4 w-4" /> Try the POS demo <ArrowRight className="h-4 w-4 animate-bob-x" />
-              </button>
+              </Link>
               <Link
                 to="/demo"
                 className="inline-flex items-center gap-2 rounded-xl bg-slate-900/80 px-6 py-3.5 font-extrabold text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-slate-900"

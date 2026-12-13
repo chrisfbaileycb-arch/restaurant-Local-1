@@ -14,13 +14,31 @@ import type { LoadedMenu } from '@/lib/menuStore';
  * Any component anywhere can open it (and optionally play a command) with:
  *   window.dispatchEvent(new CustomEvent('lle:copilot', { detail: { command: '…' } }))
  */
-const CopilotDock: React.FC<{ mode: CopilotModeId; menu?: LoadedMenu }> = ({ mode, menu }) => {
+const isWideDesktop = () =>
+  typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
+
+const CopilotDock: React.FC<{
+  mode: CopilotModeId;
+  menu?: LoadedMenu;
+  defaultOpen?: boolean;
+  defaultPinned?: boolean;
+  allowPin?: boolean;
+}> = ({ mode, menu, defaultOpen = false, defaultPinned = false, allowPin }) => {
   const { user } = useAuth();
   const [loaded, setLoaded] = useState<LoadedMenu>(menu || DEMO_LOADED_MENU);
-  const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const [pinned, setPinned] = useState(() => defaultPinned && isWideDesktop());
   const [seed, setSeed] = useState<CopilotSeed | null>(null);
   const seedCount = useRef(0);
+
+  useEffect(() => {
+    if (defaultOpen) {
+      setOpen(true);
+    }
+    if (defaultPinned && isWideDesktop()) {
+      setPinned(true);
+    }
+  }, [defaultOpen, defaultPinned]);
 
   useEffect(() => {
     if (menu) {
@@ -82,7 +100,7 @@ const CopilotDock: React.FC<{ mode: CopilotModeId; menu?: LoadedMenu }> = ({ mod
       onOpenChange={setOpen}
       pinned={pinned}
       onPinnedChange={setPinned}
-      canPin={!!user}
+      canPin={allowPin ?? !!user}
       seed={seed}
       nudge
     />
