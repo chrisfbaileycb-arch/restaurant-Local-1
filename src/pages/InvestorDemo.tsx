@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Bot,
   Clock,
   Layers,
   Pause,
@@ -34,7 +35,8 @@ const SURFACE_MAP = [
   { to: '/studio/harbor-grill/business', label: 'Builder Studio · Business & Finance', note: 'Tax rules, Rate Shopper, multi-location & PINs' },
   { to: '/studio/harbor-grill/copilot', label: 'Builder Studio · AI Vibe-Code Copilot', note: 'Prompt-driven draft edits + isolated preview' },
   { to: '/r/harbor-grill', label: 'Published Customer Storefront', note: 'Standalone 0% commission online & QR ordering' },
-  { to: '/r/harbor-grill/ops', label: 'Published Floor Ops Runtime', note: 'PIN-gated POS, KDS, Inventory & Z-Close' },
+  { to: '/r/bella-italia/ops?tab=register', label: 'Published Floor Ops POS Demo', note: 'Bella Italia live POS register + sidebar AI assistant' },
+  { to: '/r/harbor-grill/ops', label: 'Published Floor Ops Runtime (PIN)', note: 'PIN-gated POS, KDS, Inventory & Z-Close' },
   { to: '/stay-open-offline', label: 'Failover ladder', note: 'WiFi → LTE → phone → offline' },
   { to: '/shop', label: 'Hardware shop', note: 'Pre-configured terminals, printers & kits' },
   { to: '/starter', label: 'Starter kits', note: 'Phone-only through counter + kitchen' },
@@ -141,6 +143,13 @@ const InvestorDemo: React.FC = () => {
             >
               <Play className="h-5 w-5" /> Start the walkthrough
             </button>
+            <Link
+              to="/r/bella-italia/ops?tab=register"
+              data-testid="investor-pos-demo-btn"
+              className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-6 py-4 text-base font-extrabold text-amber-200 backdrop-blur transition hover:scale-[1.02] hover:bg-amber-500/25 hover:text-white"
+            >
+              <Bot className="h-5 w-5 text-amber-300" /> Try the POS demo <ArrowRight className="h-4 w-4" />
+            </Link>
             <button
               onClick={() => setTicking((t) => !t)}
               className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 py-4 text-sm font-bold backdrop-blur transition hover:bg-white/20"

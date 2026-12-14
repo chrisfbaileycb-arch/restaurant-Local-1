@@ -230,6 +230,175 @@ export function createSeedTenant(): RestaurantTenant {
   };
 }
 
+export const BELLA_ITALIA_SLUG = 'bella-italia';
+
+export function createBellaItaliaTenant(): RestaurantTenant {
+  const initialPublishedAt = '2026-12-12T17:00:00.000Z';
+  const bellaMenu: TenantMenuItem[] = [
+    {
+      id: 'bi-margherita',
+      name: 'Wood-Fired Margherita',
+      price: 1650,
+      category: 'Wood-Fired Pizza',
+      mods: ['Extra Bufala', 'Hot Honey Drizzle', 'Gluten-Free Crust'],
+      taxClass: 'prepared',
+      description: 'San Marzano tomato, fior di latte mozzarella, fresh basil & cold-pressed olive oil.',
+      available: true,
+    },
+    {
+      id: 'bi-diavola',
+      name: 'Spicy Soppressata Diavola',
+      price: 1895,
+      category: 'Wood-Fired Pizza',
+      mods: ['Calabrian Chiles', 'Extra Mozzarella'],
+      taxClass: 'prepared',
+      description: 'Crisp soppressata, aged provolone, Calabrian chili oil & charred crust.',
+      available: true,
+    },
+    {
+      id: 'bi-bolognese',
+      name: 'Tagliatelle al Ragù Bolognese',
+      price: 2150,
+      category: 'Handmade Pasta',
+      mods: ['Extra Parmigiano', 'Add Meatball'],
+      taxClass: 'prepared',
+      description: 'Fresh egg ribbon pasta tossed in 6-hour braised beef & veal ragù.',
+      available: true,
+    },
+    {
+      id: 'bi-cacio',
+      name: 'Tonnarelli Cacio e Pepe',
+      price: 1850,
+      category: 'Handmade Pasta',
+      mods: ['Black Truffle Shavings', 'Gluten-Free Pasta'],
+      taxClass: 'prepared',
+      description: 'Cracked Sarawak black pepper & 24-month aged Pecorino Romano emulsion.',
+      available: true,
+    },
+    {
+      id: 'bi-burrata',
+      name: 'Burrata & Heirloom Tomato',
+      price: 1450,
+      category: 'Antipasti',
+      mods: ['Add Prosciutto', 'Extra Focaccia'],
+      taxClass: 'prepared',
+      description: 'Creamy Pugliese burrata, vine tomatoes, aged balsamic & warm rosemary focaccia.',
+      available: true,
+    },
+    {
+      id: 'bi-calamari',
+      name: 'Crispy Calamari Fritti',
+      price: 1550,
+      category: 'Antipasti',
+      mods: ['Spicy Marinara', 'Lemon Aioli'],
+      taxClass: 'prepared',
+      description: 'Lightly dusted squid & cherry peppers with house marinara and charred lemon.',
+      available: true,
+    },
+    {
+      id: 'bi-tiramisu',
+      name: 'Classic Espresso Tiramisu',
+      price: 950,
+      category: 'Dolci',
+      mods: ['Extra Cocoa', 'To-Go Box'],
+      taxClass: 'prepared',
+      description: 'Savoiardi soaked in double espresso layered with whipped mascarpone.',
+      available: true,
+    },
+    {
+      id: 'bi-cannoli',
+      name: 'Sicilian Pistachio Cannoli',
+      price: 850,
+      category: 'Dolci',
+      mods: ['Chocolate Chips'],
+      taxClass: 'prepared',
+      description: 'Crisp pastry shells piped to order with sweet sheep-milk ricotta & pistachios.',
+      available: true,
+    },
+    {
+      id: 'bi-chianti',
+      name: 'Chianti Classico (Glass)',
+      price: 1200,
+      category: 'Wine & Espresso',
+      mods: ['6oz Pour', '9oz Pour'],
+      taxClass: 'alcohol',
+      description: 'Tuscan Sangiovese with bright cherry, savory herbs and smooth oak finish.',
+      available: true,
+    },
+    {
+      id: 'bi-espresso',
+      name: 'Double Espresso Macchiato',
+      price: 475,
+      category: 'Wine & Espresso',
+      mods: ['Oat Milk', 'Decaf'],
+      taxClass: 'prepared',
+      description: 'Northern Italian dark roast pulled fresh with a dollop of velvety microfoam.',
+      available: true,
+    },
+  ];
+
+  const baseConfig = createDefaultConfig({
+    name: 'Bella Italia Trattoria',
+    tagline: 'Wood-fired Neapolitan pizza, handmade pasta & Tuscan pours — zero commission ordering.',
+    conceptId: 'restaurant',
+    templateId: 'warm-diner',
+    accentColor: '#c2410c',
+    vibeText: 'Warm candlelit neighborhood Italian trattoria with wood-fired brick oven',
+    announcement: 'Fresh truffle tagliatelle nightly from 5 PM · Order direct with 0% commission.',
+    address: '218 Via Roma Ave, Riverside, CA 92501',
+    phone: '(951) 555-0244',
+    categories: ['Wood-Fired Pizza', 'Handmade Pasta', 'Antipasti', 'Dolci', 'Wine & Espresso'],
+    menuItems: bellaMenu,
+    stations: [
+      {
+        id: 'bi-oven',
+        name: 'Wood-Fired Brick Oven',
+        categoryNames: ['Wood-Fired Pizza'],
+        deviceKind: 'kitchen-printer',
+        heartbeatThresholdSec: 45,
+        blocking: true,
+      },
+      {
+        id: 'bi-pasta',
+        name: 'Sauté & Pasta Line KDS',
+        categoryNames: ['Handmade Pasta', 'Antipasti'],
+        deviceKind: 'kds',
+        heartbeatThresholdSec: 45,
+        blocking: true,
+      },
+      {
+        id: 'bi-bar',
+        name: 'Wine & Espresso Bar',
+        categoryNames: ['Wine & Espresso', 'Dolci'],
+        deviceKind: 'receipt-printer',
+        heartbeatThresholdSec: 45,
+        blocking: false,
+      },
+    ],
+  });
+
+  return {
+    id: BELLA_ITALIA_SLUG,
+    slug: BELLA_ITALIA_SLUG,
+    customDomain: 'bellaitalia.lovelocaleats.com',
+    name: baseConfig.name,
+    draftConfig: cloneConfig(baseConfig),
+    publishedConfig: cloneConfig(baseConfig),
+    publishedAt: initialPublishedAt,
+    currentVersion: 1,
+    versionHistory: [
+      {
+        version: 1,
+        publishedAt: initialPublishedAt,
+        publishedBy: 'Chris B. (Owner)',
+        note: 'Bella Italia demo launch snapshot',
+        config: cloneConfig(baseConfig),
+      },
+    ],
+    updatedAt: initialPublishedAt,
+  };
+}
+
 export function computeDraftDiff(
   draft: RestaurantTenantConfig,
   published: RestaurantTenantConfig,

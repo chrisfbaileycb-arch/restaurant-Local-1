@@ -941,9 +941,7 @@ const AppLayout: React.FC = () => {
       </section>
 
       {/* ---------------- PRICING ---------------- */}
-      <div id="pricing" className="scroll-mt-20">
-        <Pricing />
-      </div>
+      <Pricing />
 
 
       {/* ---------------- TESTIMONIALS ---------------- */}

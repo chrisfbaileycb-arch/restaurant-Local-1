@@ -28,7 +28,7 @@ const Login: React.FC = () => {
       const { error: err } = await signIn(email, password);
       setLoading(false);
       if (err) setError(err);
-      else navigate('/dashboard');
+      else navigate('/studio/harbor-grill/design');
       return;
     }
     const { error: err } = await signUp(email, password, name);

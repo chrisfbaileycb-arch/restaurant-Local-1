@@ -13,6 +13,7 @@ import {
   STATE_COPY,
 } from '@/data/audit';
 import { BRAND } from '@/data/platform';
+import { printHtmlSafe } from '@/lib/printDoc';
 
 const Audit: React.FC = () => {
   const [focus, setFocus] = useState<string | undefined>();
@@ -24,8 +25,6 @@ const Audit: React.FC = () => {
   };
 
   const printReport = () => {
-    const w = window.open('', '_blank', 'width=900,height=1100');
-    if (!w) return;
     const body = AUDIT_DOMAINS.map(
       (d) => `
         <h2>${d.name}</h2>
@@ -47,7 +46,7 @@ const Audit: React.FC = () => {
         </table>`,
     ).join('');
 
-    w.document.write(`<!doctype html><html><head><title>${BRAND.name} — ${AUDIT_META.title}</title>
+    printHtmlSafe(`<!doctype html><html><head><title>${BRAND.name} — ${AUDIT_META.title}</title>
       <style>
         body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;padding:36px;line-height:1.45}
         h1{margin:0 0 4px;font-size:26px}
@@ -67,9 +66,6 @@ const Audit: React.FC = () => {
       <ol>${PRIORITY_ACTIONS.map((f) => `<li><strong>${f.domainName}:</strong> ${f.title} — ${f.action || f.evidence}</li>`).join('')}</ol>
       ${body}
     </body></html>`);
-    w.document.close();
-    w.focus();
-    w.print();
   };
 
   return (

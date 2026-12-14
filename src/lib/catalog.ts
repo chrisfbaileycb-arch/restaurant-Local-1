@@ -127,12 +127,19 @@ export type CatalogSource = 'live' | 'offline';
 
 let warned = false;
 let lastSource: CatalogSource = 'live';
+let offlineUntil = 0;
 
 /** Where the most recent read came from — components can surface an "offline catalog" chip. */
 export const catalogSource = (): CatalogSource => lastSource;
 
+/** Allows an explicit "Retry live catalog" button to bypass the offline cooldown. */
+export const resetCatalogOfflineState = () => {
+  offlineUntil = 0;
+};
+
 const note = (what: string, detail?: string) => {
   lastSource = 'offline';
+  offlineUntil = Date.now() + 45_000;
   if (warned) return;
   warned = true;
   // console.warn (never console.error) — a catalog hiccup must not look like a crash.
@@ -143,7 +150,11 @@ const note = (what: string, detail?: string) => {
 };
 
 /** Runs a Google Cloud Data Store query builder with a strict timeout, swallowing any error/rejection. */
-async function attempt<T>(label: string, run: () => any, timeoutMs = 1800): Promise<T[] | null> {
+async function attempt<T>(label: string, run: () => any, timeoutMs = 1500): Promise<T[] | null> {
+  if (Date.now() < offlineUntil) {
+    lastSource = 'offline';
+    return null;
+  }
   try {
     const res = await Promise.race([
       Promise.resolve(run()),

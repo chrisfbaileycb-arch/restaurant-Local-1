@@ -14,7 +14,7 @@ const Pricing: React.FC = () => {
   const selected = PLANS.find((p) => p.id === planId) || PLANS[0];
 
   return (
-    <section id="pricing" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+    <section id="pricing" className="scroll-mt-20 mx-auto max-w-7xl px-4 py-16 sm:px-6">
       <Reveal className="text-center">
         <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow">
           <Nfc className="h-3.5 w-3.5" /> Tap to Pay & camera scan included

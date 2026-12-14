@@ -43,6 +43,10 @@ const SiteHosting: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
   const [syncedAt, setSyncedAt] = useState('just now');
   const [applied, setApplied] = useState(false);
+  const [miniCartCount, setMiniCartCount] = useState(0);
+  const [miniOrdered, setMiniOrdered] = useState(false);
+  const [messageText, setMessageText] = useState('Do you take large catering orders on Fridays?');
+  const [messageSent, setMessageSent] = useState(false);
 
   useEffect(() => {
     loadShopMenu(null).then(setMenu).catch(() => setMenu(DEMO_LOADED_MENU));
@@ -137,13 +141,28 @@ const SiteHosting: React.FC = () => {
                     {cards.slice(0, 3).map((m) => (
                       <div key={m.id} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2.5">
                         <span className="truncate text-sm">{m.name}</span>
-                        <span className="ml-3 shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-900">
-                          Add ${(m.price / 100).toFixed(2)}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMiniOrdered(false);
+                            setMiniCartCount((c) => c + 1);
+                          }}
+                          className="ml-3 shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-900 transition hover:bg-amber-300"
+                        >
+                          + ${(m.price / 100).toFixed(2)}
+                        </button>
                       </div>
                     ))}
-                    <button className="w-full animate-tap-ping rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 py-3 text-sm font-extrabold">
-                      Order now · 0% commission
+                    <button
+                      type="button"
+                      onClick={() => setMiniOrdered(true)}
+                      className="w-full animate-tap-ping rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 py-3 text-sm font-extrabold text-white transition hover:brightness-110"
+                    >
+                      {miniOrdered
+                        ? `Demo order fired to kitchen (${Math.max(1, miniCartCount)} item${Math.max(1, miniCartCount) > 1 ? 's' : ''}) ✓`
+                        : miniCartCount > 0
+                        ? `Order ${miniCartCount} item${miniCartCount > 1 ? 's' : ''} · 0% commission`
+                        : 'Order now · 0% commission'}
                     </button>
                   </div>
                 )}
@@ -208,12 +227,19 @@ const SiteHosting: React.FC = () => {
                       <MapPin className="h-4 w-4 text-rose-300" /> 412 River St · Tap for directions
                     </div>
                     <textarea
-                      readOnly
-                      value="Do you take large catering orders on Fridays?"
-                      className="h-16 w-full resize-none rounded-xl bg-white/5 p-3 text-xs text-slate-300"
+                      value={messageText}
+                      onChange={(e) => {
+                        setMessageText(e.target.value);
+                        setMessageSent(false);
+                      }}
+                      className="h-16 w-full resize-none rounded-xl bg-white/5 p-3 text-xs text-slate-200 outline-none focus:ring-1 focus:ring-sky-400"
                     />
-                    <button className="w-full rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 py-2.5 text-sm font-extrabold text-slate-900">
-                      Send message
+                    <button
+                      type="button"
+                      onClick={() => setMessageSent(true)}
+                      className="w-full rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 py-2.5 text-sm font-extrabold text-slate-900 transition hover:brightness-105"
+                    >
+                      {messageSent ? 'Message sent to the owner ✓' : 'Send message'}
                     </button>
                     <div className="flex flex-wrap gap-2 pt-1">
                       {SOCIAL_LINKS.map((s) => (

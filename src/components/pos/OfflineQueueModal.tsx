@@ -20,6 +20,7 @@ export const OfflineQueueModal: React.FC<OfflineQueueModalProps> = ({
 }) => {
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -43,9 +44,8 @@ export const OfflineQueueModal: React.FC<OfflineQueueModalProps> = ({
   };
 
   const handleRemove = async (id: string) => {
-    if (window.confirm('Are you sure you want to remove this offline transaction from the queue?')) {
-      await removeQueuedOrder(id);
-    }
+    await removeQueuedOrder(id);
+    setConfirmDeleteId(null);
   };
 
   const pendingCount = orders.filter((o) => o.status === 'queued' || o.status === 'failed').length;
@@ -193,13 +193,33 @@ export const OfflineQueueModal: React.FC<OfflineQueueModalProps> = ({
                         </>
                       )}
                     </div>
-                    <button
-                      onClick={() => handleRemove(ord.id)}
-                      className="inline-flex items-center gap-1 text-stone-400 hover:text-red-600"
-                      title="Discard transaction"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {confirmDeleteId === ord.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleRemove(ord.id)}
+                          className="rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
+                        >
+                          Confirm discard
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded-md border border-stone-200 px-2 py-0.5 text-[10px] font-bold text-stone-600 hover:bg-stone-100"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(ord.id)}
+                        className="inline-flex items-center gap-1 text-stone-400 hover:text-red-600"
+                        title="Discard transaction"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

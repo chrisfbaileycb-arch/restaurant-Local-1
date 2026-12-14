@@ -4,17 +4,39 @@ import { CheckCircle2, Package, ArrowRight } from 'lucide-react';
 import { googleCloud } from '@/lib/googleCloud';
 import PageShell from '@/components/site/PageShell';
 import { formatCents } from '@/data/platform';
+import { getLocalOrderById } from '@/lib/orders';
 
 const OrderConfirmation: React.FC = () => {
   const [params] = useSearchParams();
   const orderId = params.get('order');
-  const [order, setOrder] = useState<any>(null);
-  const [items, setItems] = useState<any[]>([]);
+  const localInitial = orderId ? getLocalOrderById(orderId) : null;
+  const [order, setOrder] = useState<any>(localInitial?.order || null);
+  const [items, setItems] = useState<any[]>(localInitial?.items || []);
 
   useEffect(() => {
     if (!orderId) return;
-    googleCloud.from('ecom_orders').select('*').eq('id', orderId).single().then(({ data }) => setOrder(data));
-    googleCloud.from('ecom_order_items').select('*').eq('order_id', orderId).then(({ data }) => setItems(data || []));
+    const local = getLocalOrderById(orderId);
+    if (local) {
+      setOrder(local.order);
+      setItems(local.items);
+    }
+    googleCloud
+      .from('ecom_orders')
+      .select('*')
+      .eq('id', orderId)
+      .single()
+      .then(({ data }) => {
+        if (data) setOrder(data);
+      })
+      .catch(() => {});
+    googleCloud
+      .from('ecom_order_items')
+      .select('*')
+      .eq('order_id', orderId)
+      .then(({ data }) => {
+        if (data && data.length > 0) setItems(data);
+      })
+      .catch(() => {});
   }, [orderId]);
 
   return (

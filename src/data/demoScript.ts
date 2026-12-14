@@ -316,8 +316,8 @@ export const DEMO_CHAPTERS: DemoChapter[] = [
     act: 'Service',
     icon: 'Monitor',
     tone: 'from-emerald-600 to-teal-500',
-    href: '/r/harbor-grill/ops?tab=register&pin=9999',
-    hrefLabel: 'Open Floor POS Register',
+    href: '/r/bella-italia/ops?tab=register',
+    hrefLabel: 'Try the POS demo',
     minutes: 5,
     talkTrack:
       'This is the part they touch every ninety seconds, so it has to be boring and fast. Open a tab, tap the grid, fire the course, split the check by seat, take the tip, done. Watch the ticket appear on the kitchen rail as I ring it.',

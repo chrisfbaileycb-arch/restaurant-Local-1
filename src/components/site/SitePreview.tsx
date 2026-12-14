@@ -37,6 +37,8 @@ const SitePreview: React.FC<Props> = ({
   templateId, template, shopName, tagline, logoUrl, items, socials = [], compact,
 }) => {
   const t = template || templateById(templateId);
+  const [orderTapped, setOrderTapped] = React.useState(false);
+  const [showHours, setShowHours] = React.useState(false);
 
   return (
     <div className={`overflow-hidden border ${t.card} ${t.radius} ${t.surface}`}>
@@ -57,9 +59,11 @@ const SitePreview: React.FC<Props> = ({
         {tagline && <p className="mt-1 text-xs text-white/85">{tagline}</p>}
         <button
           type="button"
-          className={`mt-4 inline-flex w-full items-center justify-center gap-2 bg-gradient-to-r ${t.button} px-4 py-3 text-sm font-extrabold text-white shadow ${t.radius}`}
+          onClick={() => setOrderTapped((v) => !v)}
+          className={`mt-4 inline-flex w-full items-center justify-center gap-2 bg-gradient-to-r ${t.button} px-4 py-3 text-sm font-extrabold text-white shadow transition hover:brightness-110 ${t.radius}`}
         >
-          <ShoppingBag className="h-4 w-4" /> Order online · 0% commission
+          <ShoppingBag className="h-4 w-4" />{' '}
+          {orderTapped ? '0% commission cart ready ✓' : 'Order online · 0% commission'}
         </button>
       </div>
 
@@ -82,18 +86,24 @@ const SitePreview: React.FC<Props> = ({
         </div>
 
         {/* Google is the single source for hours, address and phone */}
-        <a
-          href="#"
-          onClick={(e) => e.preventDefault()}
-          className={`mt-3 flex items-center justify-between border px-3 py-2.5 ${t.card} ${t.radius}`}
+        <button
+          type="button"
+          onClick={() => setShowHours((v) => !v)}
+          className={`mt-3 flex w-full items-center justify-between border px-3 py-2.5 text-left transition hover:opacity-90 ${t.card} ${t.radius}`}
         >
           <span className={`flex items-center gap-2 text-[11px] font-bold ${t.heading}`}>
             <MapPin className="h-3.5 w-3.5" /> Hours, address &amp; phone
           </span>
           <span className={`inline-flex items-center gap-1 text-[10px] font-bold ${t.body}`}>
-            Google <ExternalLink className="h-3 w-3" />
+            {showHours ? 'Hide' : 'Google'} <ExternalLink className="h-3 w-3" />
           </span>
-        </a>
+        </button>
+        {showHours && (
+          <div className={`mt-2 border px-3 py-2 text-[11px] ${t.card} ${t.body} ${t.radius}`}>
+            <p className={`font-bold ${t.heading}`}>Open today · 10:00 AM – 9:00 PM</p>
+            <p className="mt-0.5">Synced automatically from Google Business Profile</p>
+          </div>
+        )}
 
         {/* Socials */}
         {socials.length > 0 && (

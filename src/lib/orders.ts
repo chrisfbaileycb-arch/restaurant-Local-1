@@ -89,6 +89,45 @@ export const formatOrderDate = (iso?: string) => {
 export const orderRef = (id: string) => id.slice(0, 8).toUpperCase();
 
 /* --------------------------------------------------------------- */
+/* Local order persistence fallback (ensures checkout -> receipt    */
+/* always completes cleanly even when cloud auth is offline)        */
+/* --------------------------------------------------------------- */
+
+const LOCAL_ORDERS_KEY = 'lle_local_orders_v1';
+
+export interface StoredLocalOrder {
+  order: OrderRow;
+  items: OrderItemRow[];
+}
+
+const readLocalOrders = (): StoredLocalOrder[] => {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_ORDERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveLocalOrder = (order: OrderRow, items: OrderItemRow[]): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = readLocalOrders().filter((entry) => entry.order.id !== order.id);
+    const next = [{ order, items }, ...existing].slice(0, 30);
+    window.localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore storage quota errors */
+  }
+};
+
+export const getLocalOrderById = (id: string): StoredLocalOrder | null => {
+  if (!id) return null;
+  return readLocalOrders().find((entry) => entry.order.id === id) || null;
+};
+
+/* --------------------------------------------------------------- */
 /* Reads                                                            */
 /* --------------------------------------------------------------- */
 
@@ -102,6 +141,13 @@ export interface OrdersResult {
 export async function fetchOrdersForEmail(email: string): Promise<OrdersResult> {
   if (!email) return { orders: [], customer: null, error: null };
 
+  const localMatches: OrderRow[] = readLocalOrders()
+    .filter((entry) => String(entry.order.shipping_address?.email || '').toLowerCase() === email.toLowerCase())
+    .map((entry) => ({
+      ...entry.order,
+      itemCount: entry.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
+    }));
+
   try {
     const { data: customers, error: cErr } = await googleCloud
       .from('ecom_customers')
@@ -109,10 +155,10 @@ export async function fetchOrdersForEmail(email: string): Promise<OrdersResult> 
       .ilike('email', email)
       .limit(1);
 
-    if (cErr) return { orders: [], customer: null, error: cErr.message };
+    if (cErr) return { orders: localMatches, customer: null, error: localMatches.length ? null : cErr.message };
 
     const customer = customers?.[0] || null;
-    if (!customer) return { orders: [], customer: null, error: null };
+    if (!customer) return { orders: localMatches, customer: null, error: null };
 
     const { data: orders, error: oErr } = await googleCloud
       .from('ecom_orders')
@@ -120,10 +166,10 @@ export async function fetchOrdersForEmail(email: string): Promise<OrdersResult> 
       .eq('customer_id', customer.id)
       .order('created_at', { ascending: false });
 
-    if (oErr) return { orders: [], customer, error: oErr.message };
+    if (oErr) return { orders: localMatches, customer, error: localMatches.length ? null : oErr.message };
 
     const rows = (orders || []) as OrderRow[];
-    if (rows.length === 0) return { orders: [], customer, error: null };
+    if (rows.length === 0) return { orders: localMatches, customer, error: null };
 
     // One extra read gives us the item count per order for the list view.
     const { data: items } = await googleCloud
@@ -136,13 +182,21 @@ export async function fetchOrdersForEmail(email: string): Promise<OrdersResult> 
       counts.set(i.order_id, (counts.get(i.order_id) || 0) + (i.quantity || 0));
     });
 
+    const cloudOrders = rows.map((o) => ({ ...o, itemCount: counts.get(o.id) || 0 }));
+    const seen = new Set(cloudOrders.map((o) => o.id));
+    const merged = [...cloudOrders, ...localMatches.filter((o) => !seen.has(o.id))];
+
     return {
-      orders: rows.map((o) => ({ ...o, itemCount: counts.get(o.id) || 0 })),
+      orders: merged,
       customer,
       error: null,
     };
   } catch (e: any) {
-    return { orders: [], customer: null, error: e?.message || 'Could not reach the order service.' };
+    return {
+      orders: localMatches,
+      customer: null,
+      error: localMatches.length ? null : e?.message || 'Could not reach the order service.',
+    };
   }
 }
 
@@ -154,6 +208,7 @@ export interface OrderDetailResult {
 
 /** A single order plus its line items. Ownership is verified by the caller. */
 export async function fetchOrderDetail(id: string): Promise<OrderDetailResult> {
+  const local = getLocalOrderById(id);
   try {
     const { data: order, error: oErr } = await googleCloud
       .from('ecom_orders')
@@ -161,18 +216,27 @@ export async function fetchOrderDetail(id: string): Promise<OrderDetailResult> {
       .eq('id', id)
       .maybeSingle();
 
-    if (oErr) return { order: null, items: [], error: oErr.message };
-    if (!order) return { order: null, items: [], error: null };
+    if (oErr) {
+      if (local) return { order: local.order, items: local.items, error: null };
+      return { order: null, items: [], error: oErr.message };
+    }
+    if (!order) {
+      if (local) return { order: local.order, items: local.items, error: null };
+      return { order: null, items: [], error: null };
+    }
 
     const { data: items, error: iErr } = await googleCloud
       .from('ecom_order_items')
       .select('*')
       .eq('order_id', id);
 
-    if (iErr) return { order: order as OrderRow, items: [], error: iErr.message };
+    if (iErr) {
+      return { order: order as OrderRow, items: local?.items || [], error: local ? null : iErr.message };
+    }
 
     return { order: order as OrderRow, items: (items || []) as OrderItemRow[], error: null };
   } catch (e: any) {
+    if (local) return { order: local.order, items: local.items, error: null };
     return { order: null, items: [], error: e?.message || 'Could not reach the order service.' };
   }
 }

@@ -4,6 +4,7 @@ import { db } from '@/lib/firebase';
 import {
   DEFAULT_TENANT_ID,
   cloneConfig,
+  createBellaItaliaTenant,
   createDefaultConfig,
   createSeedTenant,
   discardDraftChanges,
@@ -24,15 +25,17 @@ interface TenantStoreState {
 
 function loadInitialState(): TenantStoreState {
   const seed = createSeedTenant();
+  const bella = createBellaItaliaTenant();
   try {
     const raw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<TenantStoreState>;
       const tenants: Record<string, RestaurantTenant> = {
         [seed.id]: seed,
+        [bella.id]: bella,
         ...(parsed.tenants || {}),
       };
-      // Ensure seed tenant always has complete fields if schema grew
+      // Ensure seed tenants always have complete fields if schema grew
       for (const id of Object.keys(tenants)) {
         const t = tenants[id];
         if (!t || !t.draftConfig || !t.publishedConfig) {
@@ -56,6 +59,9 @@ function loadInitialState(): TenantStoreState {
       if (!tenants[seed.id]) {
         tenants[seed.id] = seed;
       }
+      if (!tenants[bella.id]) {
+        tenants[bella.id] = bella;
+      }
       return {
         tenants,
         activeTenantId: parsed.activeTenantId && tenants[parsed.activeTenantId] ? parsed.activeTenantId : seed.id,
@@ -65,7 +71,7 @@ function loadInitialState(): TenantStoreState {
     // ignore storage parse issues and fall back to seed
   }
   return {
-    tenants: { [seed.id]: seed },
+    tenants: { [seed.id]: seed, [bella.id]: bella },
     activeTenantId: seed.id,
   };
 }

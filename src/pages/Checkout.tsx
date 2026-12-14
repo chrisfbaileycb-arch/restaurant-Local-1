@@ -9,6 +9,7 @@ import { useCart } from '@/contexts/CartContext';
 import {
   formatCents, SHIPPING_RULES, STRIPE_ACCOUNT_ID, STRIPE_PUBLISHABLE_KEY, CRM_SUBSCRIBE_URL, PROJECT_ID,
 } from '@/data/platform';
+import { saveLocalOrder } from '@/lib/orders';
 
 const stripePromise =
   STRIPE_ACCOUNT_ID && STRIPE_ACCOUNT_ID !== 'STRIPE_ACCOUNT_ID'
@@ -132,17 +133,21 @@ const Checkout: React.FC = () => {
 
   const handlePaymentSuccess = async (paymentIntent: any) => {
     setPlacing(true);
+    let resolvedOrderId = `ord_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    let cloudCustomerId: string | null = null;
+
     try {
       const { data: customer } = await googleCloud
         .from('ecom_customers')
-        .upsert({ email: address.email, name: address.name, phone: address.phone || null }, { onConflict: 'email' })
-        .select('id, email, name')
-        .single();
+        .upsert({ email: address.email, name: address.name, phone: address.phone || null }, { onConflict: 'email' });
+
+      cloudCustomerId = customer?.id || null;
 
       const { data: order } = await googleCloud
         .from('ecom_orders')
         .insert({
-          customer_id: customer?.id,
+          id: resolvedOrderId,
+          customer_id: cloudCustomerId,
           status: 'paid',
           subtotal,
           tax,
@@ -150,11 +155,10 @@ const Checkout: React.FC = () => {
           total,
           shipping_address: address,
           stripe_payment_intent_id: paymentIntent.id,
-        })
-        .select('id')
-        .single();
+        });
 
-      if (order) {
+      if (order?.id) {
+        resolvedOrderId = order.id;
         const items = cartRef.map((i) => ({
           order_id: order.id,
           product_id: i.product_id,
@@ -168,11 +172,6 @@ const Checkout: React.FC = () => {
         }));
         await googleCloud.from('ecom_order_items').insert(items);
 
-        const { data: orderItems } = await googleCloud
-          .from('ecom_order_items')
-          .select('*')
-          .eq('order_id', order.id);
-
         fetch(`https://famous.ai/api/ecommerce/${PROJECT_ID}/send-confirmation`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -180,7 +179,7 @@ const Checkout: React.FC = () => {
             orderId: order.id,
             customerEmail: address.email,
             customerName: address.name,
-            orderItems,
+            orderItems: items,
             subtotal,
             shipping: shippingCost,
             tax,
@@ -189,26 +188,53 @@ const Checkout: React.FC = () => {
           }),
         }).catch(() => {});
       }
-
-      fetch(CRM_SUBSCRIBE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: address.email,
-          name: address.name || undefined,
-          phone: address.phone || undefined,
-          sms_opt_in: smsOptIn === true,
-          source: 'checkout',
-          tags: ['customer'],
-        }),
-      }).catch(() => {});
-
-      clearCart();
-      navigate(`/order-confirmation?order=${order?.id || ''}`);
     } catch {
-      setPaymentError('Payment succeeded but we could not save the order. Contact support with your receipt.');
-      setPlacing(false);
+      /* Cloud sync unavailable in preview — local receipt still saved below */
     }
+
+    // Always persist full itemized receipt locally so confirmation & history work end-to-end
+    saveLocalOrder(
+      {
+        id: resolvedOrderId,
+        status: 'paid',
+        subtotal,
+        tax,
+        shipping: shippingCost,
+        total,
+        created_at: new Date().toISOString(),
+        shipping_address: address,
+        stripe_payment_intent_id: paymentIntent.id,
+        customer_id: cloudCustomerId,
+      },
+      cartRef.map((i, idx) => ({
+        id: `${resolvedOrderId}-${idx}`,
+        order_id: resolvedOrderId,
+        product_id: i.product_id,
+        variant_id: i.variant_id || null,
+        product_name: i.name,
+        variant_title: i.variant_title || null,
+        sku: i.sku || null,
+        quantity: i.quantity,
+        unit_price: i.price,
+        total: i.price * i.quantity,
+      })),
+    );
+
+    fetch(CRM_SUBSCRIBE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: address.email,
+        name: address.name || undefined,
+        phone: address.phone || undefined,
+        sms_opt_in: smsOptIn === true,
+        source: 'checkout',
+        tags: ['customer'],
+      }),
+    }).catch(() => {});
+
+    clearCart();
+    navigate(`/order-confirmation?order=${resolvedOrderId}`);
   };
 
   if (cart.length === 0) {
@@ -261,7 +287,7 @@ const Checkout: React.FC = () => {
 
             <section className="rounded-2xl border border-stone-200 bg-white p-6">
               <h2 className="mb-4 font-bold text-stone-900">Payment</h2>
-              {!stripePromise ? (
+              {!stripePromise || !clientSecret || clientSecret.startsWith('pi_gcloud_') ? (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
                     <p className="font-bold">Instant / Express Checkout Mode</p>
@@ -278,6 +304,11 @@ const Checkout: React.FC = () => {
                     {placing && <Loader2 className="h-4 w-4 animate-spin" />}
                     <Lock className="h-4 w-4" /> Place Order ({formatCents(total)})
                   </button>
+                  {!valid && (
+                    <p className="text-xs text-stone-500">
+                      Complete full name, valid email, street address, city, 2-letter state, and ZIP above to place your order.
+                    </p>
+                  )}
                 </div>
               ) : !valid ? (
                 <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-600">

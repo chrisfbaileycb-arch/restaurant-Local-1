@@ -65,21 +65,50 @@ const styles = (format: PrintDoc['format']) =>
        td { padding:7px 8px; border-bottom:1px solid #f5f5f4; }
        .foot { margin-top:22px; color:#78716c; font-size:11px; }`;
 
+/** Print HTML cleanly without relying on window.open (works inside sandboxed iframes). */
+export const printHtmlSafe = (html: string): boolean => {
+  if (typeof document === 'undefined') return false;
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    document.body.removeChild(iframe);
+    return false;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  window.setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      window.setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1500);
+    }
+  }, 250);
+  return true;
+};
+
 /** Open the browser print dialog — the operator picks the kitchen printer or Save as PDF. */
 export const printDocument = (doc: PrintDoc) => {
-  const win = window.open('', '_blank', 'width=520,height=720');
-  if (!win) return false;
-  win.document.write(
-    `<!doctype html><html><head><meta charset="utf-8" /><title>${esc(doc.title)}</title><style>${styles(
-      doc.format,
-    )}</style></head><body><h1>${esc(doc.title)}</h1>${
-      doc.subtitle ? `<h2>${esc(doc.subtitle)}</h2>` : ''
-    }${bodyHtml(doc)}</body></html>`,
-  );
-  win.document.close();
-  win.focus();
-  window.setTimeout(() => win.print(), 350);
-  return true;
+  const html = `<!doctype html><html><head><meta charset="utf-8" /><title>${esc(doc.title)}</title><style>${styles(
+    doc.format,
+  )}</style></head><body><h1>${esc(doc.title)}</h1>${
+    doc.subtitle ? `<h2>${esc(doc.subtitle)}</h2>` : ''
+  }${bodyHtml(doc)}</body></html>`;
+  return printHtmlSafe(html);
 };
 
 /** Same document, downloaded as a spreadsheet-friendly CSV. */

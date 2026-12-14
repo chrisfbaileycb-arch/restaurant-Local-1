@@ -105,7 +105,11 @@ const FloorOpsRuntime: React.FC = () => {
     if (next) setActiveTab(next);
   }, [routeTab, queryTab]);
 
-  const isDemo = searchParams.get('demo') === '1';
+  const isBellaRegisterDemo =
+    (slug || '').toLowerCase() === 'bella-italia' &&
+    (queryTab === 'register' || routeTab === 'register') &&
+    searchParams.get('locked') !== '1';
+  const isDemo = searchParams.get('demo') === '1' || isBellaRegisterDemo;
 
   // Staff PIN Authentication state (auto-unlocks in POS demo mode or when ?pin= is passed)
   const [staff, setStaff] = useState<StaffPinEntry | null>(() => {
@@ -113,7 +117,7 @@ const FloorOpsRuntime: React.FC = () => {
     if (pinParam) {
       return verifyStaffPin(config, pinParam);
     }
-    if (searchParams.get('demo') === '1') {
+    if (isDemo) {
       return config.staffPins.find((s) => s.active && s.role === 'owner') || config.staffPins[0] || null;
     }
     return null;

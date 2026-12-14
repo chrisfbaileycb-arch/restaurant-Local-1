@@ -298,6 +298,12 @@ class GoogleCloudQueryBuilder<T = any> {
   private isMaybeSingle = false;
   private countMode?: 'exact' | 'planned' | 'estimated';
   private isHead = false;
+  private pendingOp:
+    | { type: 'select' }
+    | { type: 'insert'; rows: any | any[] }
+    | { type: 'update'; patch: any }
+    | { type: 'upsert'; rows: any | any[]; options?: { onConflict?: string } }
+    | { type: 'delete' } = { type: 'select' };
 
   constructor(table: string) {
     this.table = table;
@@ -349,7 +355,43 @@ class GoogleCloudQueryBuilder<T = any> {
     return this;
   }
 
-  async insert(rows: any | any[]): Promise<{ data: any; error: { message: string } | null }> {
+  insert(rows: any | any[]) {
+    this.pendingOp = { type: 'insert', rows };
+    return this;
+  }
+
+  update(patch: any) {
+    this.pendingOp = { type: 'update', patch };
+    return this;
+  }
+
+  upsert(recordOrList: any | any[], options?: { onConflict?: string }) {
+    this.pendingOp = { type: 'upsert', rows: recordOrList, options };
+    return this;
+  }
+
+  delete() {
+    this.pendingOp = { type: 'delete' };
+    return this;
+  }
+
+  private withTimeout<R>(promise: Promise<R>, ms = 1200): Promise<R> {
+    return new Promise<R>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Firestore operation timeout after ${ms}ms`)), ms);
+      promise.then(
+        (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      );
+    });
+  }
+
+  private async runInsert(rows: any | any[]): Promise<{ data: any; error: { message: string } | null }> {
     const list = Array.isArray(rows) ? rows : [rows];
     const enriched = list.map((r) => ({
       id: r.id || 'fb-' + Math.random().toString(36).slice(2, 11),
@@ -358,12 +400,12 @@ class GoogleCloudQueryBuilder<T = any> {
       ...r,
     }));
 
-    // 1. Persist directly to Firebase Firestore
+    // 1. Persist directly to Firebase Firestore (timeout-guarded so UI never hangs)
     try {
-      await ensureFirebaseAuth();
+      await this.withTimeout(ensureFirebaseAuth(), 1000);
       for (const item of enriched) {
         const itemDoc = doc(db, this.table, item.id);
-        await setDoc(itemDoc, item, { merge: true });
+        await this.withTimeout(setDoc(itemDoc, item, { merge: true }), 1200);
       }
     } catch (fireErr) {
       console.warn(`Firestore insert to ${this.table} notice:`, fireErr);
@@ -381,25 +423,26 @@ class GoogleCloudQueryBuilder<T = any> {
     }
 
     this.saveLocalCache(enriched);
-    return { data: Array.isArray(rows) ? enriched : enriched[0], error: null };
+    const data = this.isSingle || this.isMaybeSingle ? enriched[0] || null : Array.isArray(rows) ? enriched : enriched[0];
+    return { data, error: null };
   }
 
-  async update(patch: any): Promise<{ data: any; error: { message: string } | null }> {
+  private async runUpdate(patch: any): Promise<{ data: any; error: { message: string } | null }> {
     const patchWithTimestamp = {
       ...patch,
       updated_at: new Date().toISOString(),
     };
 
-    // 1. Update in Firebase Firestore
+    // 1. Update in Firebase Firestore (timeout-guarded)
     try {
-      await ensureFirebaseAuth();
+      await this.withTimeout(ensureFirebaseAuth(), 1000);
       const idFilter = this.filters.find((f) => f.column === 'id' && f.op === 'eq');
       if (idFilter && idFilter.value) {
-        await setDoc(doc(db, this.table, idFilter.value), patchWithTimestamp, { merge: true });
+        await this.withTimeout(setDoc(doc(db, this.table, idFilter.value), patchWithTimestamp, { merge: true }), 1200);
       } else {
         const matches = this.getLocalCache().filter((r) => this.matchesFilters(r));
         for (const m of matches) {
-          await setDoc(doc(db, this.table, m.id), patchWithTimestamp, { merge: true });
+          await this.withTimeout(setDoc(doc(db, this.table, m.id), patchWithTimestamp, { merge: true }), 1200);
         }
       }
     } catch (fireErr) {
@@ -418,12 +461,12 @@ class GoogleCloudQueryBuilder<T = any> {
     }
 
     this.updateLocalCache(patchWithTimestamp);
-    return { data: [patchWithTimestamp], error: null };
+    return { data: this.isSingle || this.isMaybeSingle ? patchWithTimestamp : [patchWithTimestamp], error: null };
   }
 
-  async upsert(recordOrList: any | any[], _options?: { onConflict?: string }): Promise<{ data: any; error: { message: string } | null }> {
+  private async runUpsert(recordOrList: any | any[], options?: { onConflict?: string }): Promise<{ data: any; error: { message: string } | null }> {
     const list = Array.isArray(recordOrList) ? recordOrList : [recordOrList];
-    const conflictKey = _options?.onConflict || 'id';
+    const conflictKey = options?.onConflict || 'id';
 
     const enriched = list.map((r) => ({
       id: r.id || (r[conflictKey] ? String(r[conflictKey]) : 'fb-' + Math.random().toString(36).slice(2, 11)),
@@ -431,12 +474,12 @@ class GoogleCloudQueryBuilder<T = any> {
       ...r,
     }));
 
-    // 1. Write directly to Firebase Firestore
+    // 1. Write directly to Firebase Firestore (timeout-guarded)
     try {
-      await ensureFirebaseAuth();
+      await this.withTimeout(ensureFirebaseAuth(), 1000);
       for (const item of enriched) {
         const itemDoc = doc(db, this.table, item.id);
-        await setDoc(itemDoc, item, { merge: true });
+        await this.withTimeout(setDoc(itemDoc, item, { merge: true }), 1200);
       }
     } catch (fireErr) {
       console.warn(`Firestore upsert to ${this.table} notice:`, fireErr);
@@ -447,27 +490,28 @@ class GoogleCloudQueryBuilder<T = any> {
       await fetch(`/api/cloud/data/${this.table}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: enriched, onConflict: _options?.onConflict }),
+        body: JSON.stringify({ items: enriched, onConflict: options?.onConflict }),
       });
     } catch {
       // offline fallback
     }
 
-    this.upsertLocalCache(enriched, _options?.onConflict);
-    return { data: Array.isArray(recordOrList) ? enriched : enriched[0], error: null };
+    this.upsertLocalCache(enriched, options?.onConflict);
+    const data = this.isSingle || this.isMaybeSingle ? enriched[0] || null : Array.isArray(recordOrList) ? enriched : enriched[0];
+    return { data, error: null };
   }
 
-  async delete(): Promise<{ data: any; error: { message: string } | null }> {
-    // 1. Delete in Firebase Firestore
+  private async runDelete(): Promise<{ data: any; error: { message: string } | null }> {
+    // 1. Delete in Firebase Firestore (timeout-guarded)
     try {
-      await ensureFirebaseAuth();
+      await this.withTimeout(ensureFirebaseAuth(), 1000);
       const idFilter = this.filters.find((f) => f.column === 'id' && f.op === 'eq');
       if (idFilter && idFilter.value) {
-        await deleteDoc(doc(db, this.table, idFilter.value));
+        await this.withTimeout(deleteDoc(doc(db, this.table, idFilter.value)), 1200);
       } else {
         const matches = this.getLocalCache().filter((r) => this.matchesFilters(r));
         for (const m of matches) {
-          await deleteDoc(doc(db, this.table, m.id));
+          await this.withTimeout(deleteDoc(doc(db, this.table, m.id)), 1200);
         }
       }
     } catch (fireErr) {
@@ -489,12 +533,20 @@ class GoogleCloudQueryBuilder<T = any> {
     return { data: null, error: null };
   }
 
-  // Promise resolution support so `await googleCloud.from('table').select()` works seamlessly
+  // Promise resolution support so `await googleCloud.from('table').select/insert/update/upsert/delete` works seamlessly
   then<TResult1 = any, TResult2 = never>(
     onfulfilled?: ((value: { data: T | T[] | null; error: { message: string } | null; count?: number }) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
   ): Promise<TResult1 | TResult2> {
     return this.execute().then(onfulfilled, onrejected);
+  }
+
+  catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null): Promise<any> {
+    return this.execute().catch(onrejected);
+  }
+
+  finally(onfinally?: (() => void) | null): Promise<any> {
+    return this.execute().finally(onfinally);
   }
 
   private matchesFilters(row: any): boolean {
@@ -510,8 +562,13 @@ class GoogleCloudQueryBuilder<T = any> {
   }
 
   private async execute(): Promise<{ data: any; error: { message: string } | null; count?: number }> {
-    const withTimeout = <T,>(promise: Promise<T>, ms = 1800): Promise<T> =>
-      new Promise<T>((resolve, reject) => {
+    if (this.pendingOp.type === 'insert') return this.runInsert(this.pendingOp.rows);
+    if (this.pendingOp.type === 'update') return this.runUpdate(this.pendingOp.patch);
+    if (this.pendingOp.type === 'upsert') return this.runUpsert(this.pendingOp.rows, this.pendingOp.options);
+    if (this.pendingOp.type === 'delete') return this.runDelete();
+
+    const withTimeout = <R,>(promise: Promise<R>, ms = 1800): Promise<R> =>
+      new Promise<R>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(`Firestore query timeout after ${ms}ms`)), ms);
         promise.then(
           (val) => {

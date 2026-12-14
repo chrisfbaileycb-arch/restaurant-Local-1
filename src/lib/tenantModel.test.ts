@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createSeedTenant,
+  createBellaItaliaTenant,
   computeDraftDiff,
   hasUnpublishedChanges,
   publishTenantDraft,
@@ -133,4 +134,14 @@ test('AI Vibe-Code Copilot rename strips leading "to" and avoids false theme mat
   assert.equal(res.nextDraft.templateId, 'warm-diner');
   assert.equal(res.nextDraft.menuItems[0].name, 'Truffle Flatbread');
   assert.equal(res.nextDraft.menuItems[0].price, 1550);
+});
+
+test('Bella Italia seed tenant exposes bella-italia slug, menu catalog, stations, and owner PIN', () => {
+  const bella = createBellaItaliaTenant();
+  assert.equal(bella.id, 'bella-italia');
+  assert.equal(bella.slug, 'bella-italia');
+  assert.equal(bella.publishedConfig.name, 'Bella Italia Trattoria');
+  assert.ok(bella.publishedConfig.menuItems.length >= 8);
+  assert.ok(bella.publishedConfig.stations.length >= 3);
+  assert.equal(verifyStaffPin(bella.publishedConfig, '9999')?.role, 'owner');
 });

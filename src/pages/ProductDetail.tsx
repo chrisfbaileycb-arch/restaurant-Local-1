@@ -31,7 +31,10 @@ const ProductDetail: React.FC = () => {
       setActiveImage(0);
       setAdded(false);
 
-      const data = await fetchProductByHandle(handle);
+      const [data, all] = await Promise.all([
+        fetchProductByHandle(handle),
+        fetchActiveProducts(),
+      ]);
       if (!alive) return;
 
       if (data) {
@@ -43,9 +46,6 @@ const ProductDetail: React.FC = () => {
           setSelectedVariant(first);
           setSelectedOption(first?.option1 || '');
         }
-
-        const all = await fetchActiveProducts();
-        if (!alive) return;
         setRelated(all.filter((p) => p.id !== data.id && p.handle !== data.handle).slice(0, 4));
       } else {
         setProduct(null);
